@@ -1,11 +1,13 @@
 // 휴식 종료음과 화면 켜짐 유지. 아이폰은 첫 터치 이후에만 소리를 허용한다.
 import { S } from './store.js';
 import { isNative, native } from './native.js';
+import { resumeLock } from './nowplaying.js';
 let ctx;
 export function unlock() {
+  resumeLock();
   if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); return; }
   const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
-  try { if (navigator.audioSession) navigator.audioSession.type = 'transient'; } catch { /* 지원 안 함 */ }
+  try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'transient'; } catch { /* 지원 안 함 */ }
   ctx = new A();
 }
 export function beep(kind = 'end') {

@@ -3,10 +3,11 @@ import { S, save, flush, getEx, uid, backupText, parseBackup, restore, wipe } fr
 import { go, back, refresh } from '../app.js';
 import { fmtFull, num } from '../calc.js';
 import { head, pic } from './common.js';
-import { isNative, native } from '../native.js';
+import { isNative, native, syncWorkout } from '../native.js';
+import { canShowOnLock } from '../nowplaying.js';
 
 const row = (label, desc, ctl) => h('div', { class: 'set' }, h('div', { class: 'grow' }, h('b', {}, label), desc && h('p', { class: 'dim small' }, desc)), ctl);
-const toggle = (k, label) => h('button', { class: `switch ${S.settings[k] ? 'on' : ''}`, role: 'switch', 'aria-checked': String(S.settings[k]), 'aria-label': label, onclick: (e) => { S.settings[k] = !S.settings[k]; e.currentTarget.classList.toggle('on', S.settings[k]); e.currentTarget.setAttribute('aria-checked', String(S.settings[k])); save(); } }, h('i', {}));
+const toggle = (k, label, after) => h('button', { class: `switch ${S.settings[k] ? 'on' : ''}`, role: 'switch', 'aria-checked': String(S.settings[k]), 'aria-label': label, onclick: (e) => { S.settings[k] = !S.settings[k]; e.currentTarget.classList.toggle('on', S.settings[k]); e.currentTarget.setAttribute('aria-checked', String(S.settings[k])); save(); after?.(); } }, h('i', {}));
 const number = (k, unit, lo, hi) => h('label', { class: 'unit' }, h('input', { class: 'num', inputmode: 'decimal', value: S.settings[k], 'aria-label': unit, onchange: (e) => { const v = Math.min(hi, Math.max(lo, num(e.target.value) || S.settings[k])); S.settings[k] = v; e.target.value = v; save(); } }), unit);
 
 export async function exportBackup() {
@@ -22,7 +23,7 @@ export function settings() {
   if (isNative) native('status').then((s) => { if (!s || (s.live && s.alerts)) return; lock.hidden = false; lock.append(h('b', {}, s.live ? '휴식 종료 알림이 꺼져 있습니다' : '잠금화면 표시가 꺼져 있습니다'), h('p', { class: 'dim' }, s.live ? '화면이 잠긴 동안 휴식이 끝나도 알려 줄 수 없습니다. 아이폰 설정에서 알림을 켜 주세요.' : '아이폰 설정에서 실시간 현황을 켜면 운동 중인 세트와 휴식 시간이 잠금화면에 보입니다.'), h('button', { class: 'text-btn hot', onclick: () => native('settings') }, '아이폰 설정 열기')); });
   return { full: true, el: h('main', { class: 'screen settings' }, head('설정'),
     lock, !installed && !isNative && h('section', { class: 'note' }, h('b', {}, '홈 화면에 추가하기'), h('p', { class: 'dim' }, '사파리 아래쪽 공유 버튼 → "홈 화면에 추가"를 누르면 앱처럼 쓸 수 있습니다. 홈 화면 앱과 사파리는 기록을 따로 저장하니, 추가한 뒤에는 홈 화면 앱에서만 기록하세요.')),
-    h('section', {}, h('h2', {}, '운동'), row('몸무게', '칼로리를 어림할 때만 씁니다.', number('bodyKg', 'kg', 30, 250)), row('기본 휴식 시간', '세트를 완료하면 자동으로 시작됩니다.', number('rest', '초', 10, 600)), row('소리', '휴식이 끝나거나 동작이 바뀔 때 울립니다.', toggle('sound', '소리')), row('운동 중 화면 켜 두기', isNative ? '꺼도 휴식 시간은 잠금화면에 계속 보입니다.' : '화면이 잠기면 알림음이 울리지 않으니 켜 두는 편이 좋습니다.', toggle('awake', '운동 중 화면 켜 두기'))),
+    h('section', {}, h('h2', {}, '운동'), row('몸무게', '칼로리를 어림할 때만 씁니다.', number('bodyKg', 'kg', 30, 250)), row('기본 휴식 시간', '세트를 완료하면 자동으로 시작됩니다.', number('rest', '초', 10, 600)), row('소리', '휴식이 끝나거나 동작이 바뀔 때 울립니다.', toggle('sound', '소리')), !isNative && canShowOnLock && row('잠금화면에 표시', '운동 중인 세트와 남은 휴식 시간을 잠금화면에 띄우고, 잠겨 있어도 종료음을 울립니다. 켜 두면 운동하는 동안 다른 음악 앱의 소리가 멈춥니다.', toggle('lock', '잠금화면에 표시', () => syncWorkout(S, getEx))), row('운동 중 화면 켜 두기', isNative ? '꺼도 휴식 시간은 잠금화면에 계속 보입니다.' : '잠금화면 표시를 끈 상태로 화면이 잠기면 종료음이 울리지 않습니다.', toggle('awake', '운동 중 화면 켜 두기'))),
     h('section', {}, h('h2', {}, '백업'), h('p', { class: 'dim' }, `기록은 이 폰에만 있습니다. 폰을 바꾸거나 앱을 지우기 전에 꼭 내보내세요. ${S.settings.lastBackup ? `마지막 백업: ${fmtFull(S.settings.lastBackup)}` : '아직 백업한 적이 없습니다.'}`), h('div', { class: 'row2' }, h('button', { class: 'btn', onclick: () => file.click() }, '불러오기'), h('button', { class: 'btn primary', onclick: exportBackup }, '내보내기')), file),
     h('section', {}, h('h2', {}, '계산 방법'), h('p', { class: 'dim' }, '볼륨은 무게 × 횟수의 합입니다. 덤벨은 한 개 무게를 적으면 두 개로 계산합니다. 1RM은 Epley 공식, 칼로리는 몸무게와 시간으로 어림한 값입니다.')),
     h('section', {}, h('button', { class: 'text-btn danger', onclick: () => confirmSheet('모든 기록을 지울까요?', `운동 기록 ${S.workouts.length}개, 루틴, 메모, 저장한 영상이 모두 사라집니다. 되돌릴 수 없습니다.`, '모두 지우기', async () => { await wipe(); toast('모두 지웠습니다.'); back(); }, { danger: true }) }, '모든 기록 지우기'))) };

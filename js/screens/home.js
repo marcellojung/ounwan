@@ -1,12 +1,21 @@
 import { h, icon, iconBtn, confirmSheet, sheet } from '../dom.js';
-import { S, getEx, startWorkout, lastDone, saveActive } from '../store.js';
+import { S, getEx, startWorkout, lastDone, saveActive, save } from '../store.js';
+import { isNative, syncWorkout } from '../native.js';
+import { canShowOnLock, resumeLock } from '../nowplaying.js';
 import { go } from '../app.js';
 import { startOfWeek, startOfDay, addDays, heatOf, totals, fmtDay, ago, DAY, kg } from '../calc.js';
 import { pic, maps } from './common.js';
 import { MUSCLE_KO } from '../data/exercises.js';
 
+// 첫 운동에서 한 번만 묻는다. 음악이 멈추는 기능이라 마음대로 켜지 않는다.
+function askLock() {
+  if (isNative || !canShowOnLock || typeof S.settings.lock === 'boolean') return;
+  const set = (on) => { S.settings.lock = on; save(); syncWorkout(S, getEx); resumeLock(); };
+  sheet('잠금화면에도 표시할까요?', (close) => [h('p', {}, '화면을 잠가도 지금 할 세트와 남은 휴식 시간이 보이고, 휴식이 끝나면 소리가 납니다.'), h('p', { class: 'dim' }, '켜 두면 운동하는 동안 다른 음악 앱의 소리가 멈춥니다. 설정에서 언제든 바꿀 수 있습니다.'),
+    h('div', { class: 'row2' }, h('button', { class: 'btn', onclick: () => { set(false); close(); } }, '음악 들을래요'), h('button', { class: 'btn primary', onclick: () => { set(true); close(); } }, '표시하기'))]);
+}
 export function begin(opts) {
-  const run = () => { startWorkout(opts); go('workout'); if (!opts.items?.length) go('pick/workout'); };
+  const run = () => { startWorkout(opts); go('workout'); if (!opts.items?.length) go('pick/workout'); askLock(); };
   if (!S.active) return run();
   confirmSheet('이미 운동 중이에요', `진행 중인 운동에 ${S.active.items.length}개 종목이 있습니다. 버리고 새로 시작할까요?`, '버리고 새로 시작', () => { S.active = null; saveActive(); run(); }, { danger: true, no: '이어서 하기' });
 }

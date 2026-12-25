@@ -1,5 +1,6 @@
-// 아이폰 앱(ios/)과 주고받는 통로. 브라우저에서 열면 아무 일도 하지 않는다.
+// 잠금화면에 보낼 내용을 만들고, 아이폰 앱(ios/)이면 앱으로, 웹 앱이면 재생 카드로 보낸다.
 import { num, kg } from './calc.js';
+import { showOnLock } from './nowplaying.js';
 const port = globalThis.webkit?.messageHandlers?.ounwan;
 export const isNative = !!port;
 export async function native(type, data = {}) { if (!port) return null; try { return await port.postMessage({ type, ...data }); } catch { return null; } }
@@ -16,8 +17,8 @@ export function workoutLive(a, getEx) {
   return { ...base, name, detail, done, total: sets.length, ...(a.rest && { from: a.rest.end - a.rest.total * 1000, end: a.rest.end, alertTitle: '휴식 끝! 다음 세트', alertBody: `${name} ${detail}` }) };
 }
 
-let last = 'null', stretching = false;
-function send(state, sound) { const s = JSON.stringify(state); if (s === last) return; last = s; native('live', { state, sound }); }
-export const syncWorkout = (S, getEx) => { if (port && !stretching) send(workoutLive(S.active, getEx), S.settings.sound); };
+let last = '', stretching = false;
+function send(state, S) { const s = JSON.stringify([state, S.settings.lock]); if (s === last) return; last = s; if (port) native('live', { state, sound: S.settings.sound }); else showOnLock(S.settings.lock ? state : null); }
+export const syncWorkout = (S, getEx) => { if (!stretching) send(workoutLive(S.active, getEx), S); };
 // 스트레칭 따라 하기 중에는 그 내용을 대신 보여 준다. state가 null이면 끝.
-export function syncStretch(state, S, getEx) { if (!port) return; stretching = !!state; if (state) send(state, S.settings.sound); else syncWorkout(S, getEx); }
+export function syncStretch(state, S, getEx) { stretching = !!state; if (state) send(state, S); else syncWorkout(S, getEx); }
