@@ -36,10 +36,10 @@ export function pick(to) {
     const e = getEx(id);
     peek.replaceChildren(stage(e, { compact: true }), h('div', { class: 'peek-t' }, h('b', {}, e.name), h('span', { class: 'dim small' }, [e.group, e.equip].filter(Boolean).join(' · ')), e.main.length > 0 && h('span', { class: 'm main small' }, e.main.map((m) => MUSCLE_KO[m]).join(', '))));
     // 누른 줄이 미리보기에 가려지면 그만큼 올린다.
-    requestAnimationFrame(() => { const row = page.querySelector(`[data-id="${id}"]`), hide = row && row.getBoundingClientRect().bottom - peek.getBoundingClientRect().top + 8; if (hide > 0) window.scrollBy({ top: hide, behavior: 'smooth' }); });
+    requestAnimationFrame(() => { const row = page.querySelector(`[data-id="${id}"]`)?.getBoundingClientRect(), p = peek.getBoundingClientRect(), hide = row && row.bottom - p.top + 8; if (hide > 0 && p.right > row.left) /* 가로 모드에서는 나란히 있어 가리지 않는다 */ window.scrollBy({ top: hide, behavior: 'smooth' }); });
   };
   const on = (e) => { const i = sel.indexOf(e.id); if (i >= 0) sel.splice(i, 1); else sel.push(e.id); show(sel.at(-1)); btn.disabled = !sel.length; btn.textContent = sel.length ? `${sel.length}개 추가` : '운동을 골라 주세요'; };
-  const page = h('main', { class: 'screen has-foot' }, head(isStretch ? '동작 고르기' : '운동 고르기'), list(isStretch ? ['스트레칭'] : [...LIFT, '스트레칭'], on, sel, own, isStretch && STRETCH_TOOLS), h('footer', { class: 'foot' }, peek, btn));
+  const page = h('main', { class: 'screen has-foot pick split' }, head(isStretch ? '동작 고르기' : '운동 고르기'), list(isStretch ? ['스트레칭'] : [...LIFT, '스트레칭'], on, sel, own, isStretch && STRETCH_TOOLS), h('footer', { class: 'foot' }, peek, btn));
   return { full: true, onleave: () => viewer().stop(), el: page };
 }
 function custom(done) {

@@ -104,5 +104,5 @@ export function workout() {
       if (left <= 0) { const { item: it, i } = hold; hold = null; beep('end'); if (!it.sets[i].done) check(it, getEx(it.ex), it.sets[i], i); } else if (b) b.textContent = left > hold.sec ? `준비 ${Math.ceil(left - hold.sec)}` : Math.ceil(left); }
   };
   addEventListener('askfinish', finish); tickers.add(tick); drawAll(); tick(Date.now());
-  return { full: true, onleave: () => { removeEventListener('askfinish', finish); busy(0); tickers.delete(tick); viewer().stop(); }, el: h('main', { class: 'screen workout' }, topbar(), dashes, stageBox, panel, rest.el) };
+  return { full: true, onleave: () => { removeEventListener('askfinish', finish); busy(0); tickers.delete(tick); viewer().stop(); }, el: h('main', { class: 'screen workout split' }, topbar(), dashes, stageBox, panel, rest.el) };
 }
