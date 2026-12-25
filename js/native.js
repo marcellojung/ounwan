@@ -1,0 +1,23 @@
+// 아이폰 앱(ios/)과 주고받는 통로. 브라우저에서 열면 아무 일도 하지 않는다.
+import { num, kg } from './calc.js';
+const port = globalThis.webkit?.messageHandlers?.ounwan;
+export const isNative = !!port;
+export async function native(type, data = {}) { if (!port) return null; try { return await port.postMessage({ type, ...data }); } catch { return null; } }
+
+const goal = (ex, s) => (ex.type === 'sec' ? num(s.sec) && `${num(s.sec)}초` : ex.type === 'cardio' ? num(s.min) && `${num(s.min)}분` : num(s.reps) && `${num(s.kg) ? `${kg(num(s.kg))}kg × ` : ''}${num(s.reps)}회`) || '';
+// 잠금화면에 보여 줄 내용: 다음에 할 세트와 휴식 시간
+export function workoutLive(a, getEx) {
+  if (!a || a.editId) return null;
+  const base = { id: a.id, start: a.start, timer: '휴식', after: '휴식 끝' }, sets = a.items.flatMap((i) => i.sets), done = sets.filter((s) => s.done).length;
+  if (!a.items.length) return { ...base, name: '운동 준비 중', detail: '운동을 골라 주세요', done: 0, total: 0 };
+  const item = [...a.items.slice(a.idx), ...a.items.slice(0, a.idx)].find((i) => i.sets.some((s) => !s.done));
+  if (!item) return { ...base, name: '모든 세트 완료', detail: '운동완료를 눌러 저장하세요', done, total: sets.length };
+  const ex = getEx(item.ex), n = item.sets.findIndex((s) => !s.done), name = ex.name, detail = [`${n + 1}/${item.sets.length}세트`, goal(ex, item.sets[n])].filter(Boolean).join(' · ');
+  return { ...base, name, detail, done, total: sets.length, ...(a.rest && { from: a.rest.end - a.rest.total * 1000, end: a.rest.end, alertTitle: '휴식 끝! 다음 세트', alertBody: `${name} ${detail}` }) };
+}
+
+let last = 'null', stretching = false;
+function send(state, sound) { const s = JSON.stringify(state); if (s === last) return; last = s; native('live', { state, sound }); }
+export const syncWorkout = (S, getEx) => { if (port && !stretching) send(workoutLive(S.active, getEx), S.settings.sound); };
+// 스트레칭 따라 하기 중에는 그 내용을 대신 보여 준다. state가 null이면 끝.
+export function syncStretch(state, S, getEx) { if (!port) return; stretching = !!state; if (state) send(state, S.settings.sound); else syncWorkout(S, getEx); }

@@ -1,0 +1,40 @@
+import { h, icon, sheet, toast } from '../dom.js';
+import { S, allExercises, getEx, addItems, save, uid } from '../store.js';
+import { go, back, refresh } from '../app.js';
+import { GROUPS } from '../data/exercises.js';
+import { pic, head, chips, lastText } from './common.js';
+import { draft } from './settings.js';
+
+const st = { group: '전체', q: '' };
+const norm = (s) => s.toLowerCase().replace(/\s/g, '');
+
+function list(groups, onpick, picked, state) {
+  const box = h('div', { class: 'xlist' }), bar = h('div', { class: 'sticky' });
+  const draw = () => {
+    const q = norm(state.q), hit = allExercises().filter((e) => groups.includes(e.group) && (q || state.group === '전체' || e.group === state.group) && (!q || norm(e.name + e.equip + e.group).includes(q)));
+    box.replaceChildren(...(hit.length ? hit.map((e) => { const n = picked?.indexOf(e.id) ?? -1; return h('button', { class: `xrow ${n >= 0 ? 'on' : ''}`, 'aria-pressed': picked ? String(n >= 0) : undefined, onclick: () => { onpick(e); if (picked) draw(); } }, pic(e), h('div', { class: 'grow' }, h('b', {}, e.name), h('span', { class: 'dim small' }, [e.group, e.equip, lastText(e)].filter(Boolean).join(' · '))), picked ? h('i', { class: 'pickmark num' }, n >= 0 ? n + 1 : icon('plus', 18)) : icon('right', 18)); }) : [h('p', { class: 'empty dim' }, `"${state.q}"에 맞는 운동이 없습니다. 아래에서 직접 추가할 수 있어요.`)]));
+    bar.querySelector('.chips')?.replaceWith(mkChips());
+  };
+  const mkChips = () => chips(['전체', ...groups], state.q ? '전체' : state.group, (g) => { state.group = g; state.q = ''; bar.querySelector('input').value = ''; draw(); window.scrollTo(0, 0); });
+  bar.append(h('label', { class: 'search' }, icon('search', 20), h('input', { type: 'search', placeholder: '운동 이름 검색', value: state.q, autocomplete: 'off', oninput: (e) => { state.q = e.target.value; draw(); } })), mkChips());
+  draw();
+  return [bar, box, h('button', { class: 'btn', onclick: () => custom(draw) }, icon('plus', 20), '목록에 없는 운동 직접 추가')];
+}
+const LIFT = GROUPS.filter((g) => g !== '스트레칭');
+export function library() { return h('main', { class: 'screen' }, h('header', { class: 'home-top' }, h('h1', {}, '운동')), list(LIFT, (e) => go('ex/' + e.id), null, st)); }
+
+export function pick(to) {
+  const sel = [], own = { group: '전체', q: '' }, isStretch = to === 'stretch';
+  const btn = h('button', { class: 'btn primary big', disabled: true, onclick: () => { if (to === 'workout') { if (S.active) addItems(sel); } else draft.r.items.push(...sel); back(); } }, '운동을 골라 주세요');
+  const on = (e) => { const i = sel.indexOf(e.id); if (i >= 0) sel.splice(i, 1); else sel.push(e.id); btn.disabled = !sel.length; btn.textContent = sel.length ? `${sel.length}개 추가` : '운동을 골라 주세요'; };
+  return { full: true, el: h('main', { class: 'screen has-foot' }, head(isStretch ? '동작 고르기' : '운동 고르기'), list(isStretch ? ['스트레칭'] : [...LIFT, '스트레칭'], on, sel, own), h('footer', { class: 'foot' }, btn)) };
+}
+function custom(done) {
+  const o = { name: '', group: '가슴', type: 'kg' };
+  const main = { 가슴: 'chest', 등: 'back', 어깨: 'shoulders', 하체: 'quads', 팔: 'biceps', 코어: 'abs', 유산소: 'quads', 스트레칭: 'lowerBack' };
+  sheet('운동 직접 추가', (close) => {
+    const g = h('select', { onchange: (e) => { o.group = e.target.value; } }, GROUPS.map((v) => h('option', { value: v }, v))), t = h('select', { onchange: (e) => { o.type = e.target.value; } }, [['kg', '무게 × 횟수'], ['body', '맨몸 (횟수)'], ['sec', '버티는 시간'], ['cardio', '분 · 거리']].map(([v, l]) => h('option', { value: v }, l)));
+    return [h('label', { class: 'field' }, '이름', h('input', { type: 'text', placeholder: '예: 티바 로우', oninput: (e) => { o.name = e.target.value; } })), h('label', { class: 'field' }, '부위', g), h('label', { class: 'field' }, '기록 방식', t),
+      h('button', { class: 'btn primary big', onclick: () => { const name = o.name.trim(); if (!name) return toast('운동 이름을 적어 주세요.'); if (allExercises().some((e) => norm(e.name) === norm(name))) return toast('같은 이름의 운동이 이미 있습니다.'); S.custom.unshift({ id: 'c-' + uid(), name, group: o.group, equip: '직접 추가', type: o.type, main: [main[o.group]], sub: [], how: [], avoid: [] }); save(); close(); done(); } }, '추가')];
+  });
+}
