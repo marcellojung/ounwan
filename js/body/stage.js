@@ -10,7 +10,7 @@ function motion(id) {
   if (cache[id]) return cache[id];
   const m = MOTIONS[id], c = { ...m };
   if (m.loop) c.frames = m.loop.map(full); else { c.fa = full(m.A); c.fb = full(m.B); }
-  c.frame = frameOf(c);
+  c.frame = m.view || frameOf(c);
   return (cache[id] = c);
 }
 const ease = (t) => t * t * (3 - 2 * t);

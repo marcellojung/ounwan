@@ -27,7 +27,7 @@ export function stretch() {
 }
 function detail(r) {
   sheet(r.name, (close) => { const cap = h('p', { class: 'dim' }), box = h('div', {}); const draw = () => { cap.textContent = `약 ${mins(r)}분 · 좌우가 있는 동작은 양쪽을 따로 합니다.`; box.replaceChildren(seg([20, 30, 45, 60].map((v) => [v, `${v}초`]), r.sec, (v) => { r.sec = v; save(); draw(); })); }; draw();
-    return [cap, h('div', { class: 'field' }, '한 동작 시간', box), h('ul', { class: 'plain' }, r.items.map((i) => { const e = getEx(i); return h('li', { class: 'xrow' }, pic(e, 's'), h('b', { class: 'grow' }, e.name), h('span', { class: 'dim small' }, e.sides === 2 ? '좌우' : '')); })),
+    return [cap, r.note && h('p', { class: 'dim' }, r.note), h('div', { class: 'field' }, '한 동작 시간', box), h('ul', { class: 'plain' }, r.items.map((i) => { const e = getEx(i); return h('li', { class: 'xrow' }, pic(e, 's'), h('b', { class: 'grow' }, e.name), h('span', { class: 'dim small' }, e.sides === 2 ? '좌우' : '')); })),
       h('div', { class: 'row2' }, h('button', { class: 'btn', onclick: () => { close(); go('routine/' + r.id); } }, icon('edit', 20), '수정'), h('button', { class: 'btn primary', onclick: () => { close(); go('play/' + r.id); } }, '시작'))]; });
 }
 

@@ -54,7 +54,7 @@ export function solve(pose, hands = 'fist') {
   const Rp = mul3(mul3(mul3(rotY(ya || 0), rotX(pi || 0)), rotZ(ro || 0)), rotY(sn || 0));
   const half = mul3(mul3(rotX(pose.sp[0] / 2), rotY((pose.sp[1] || 0) / 2)), rotZ((pose.sp[2] || 0) / 2));
   const Rw = mul3(Rp, half), Rc = mul3(Rw, half);
-  const oW = add(pose.p, apply3(Rp, [0, L.waist, 0])), oC = add(oW, apply3(Rw, [0, L.chest, 0])), oN = add(oC, apply3(Rc, [0, L.neck, 0]));
+  const oW = add(pose.p, apply3(Rp, [0, L.waist, 0])), oC = add(oW, apply3(Rw, [0, L.chest, 0])), oN = add(oC, apply3(Rc, [0, L.neck, pose.nk[3] || 0])); // nk[3]: 머리가 앞으로 나온 거리
   const Rn = mul3(mul3(mul3(Rc, rotY(pose.nk[1] || 0)), rotX(pose.nk[0] || 0)), rotZ(pose.nk[2] || 0));
   put('pelvis', Rp, pose.p); put('waist', Rw, oW); put('chest', Rc, oC); put('head', Rn, oN);
   Object.assign(J, { pelvis: pose.p, chest: oC, neck: oN, head: add(oN, apply3(Rn, [0, 0.29, 0])), Rp, Rc, Rn });

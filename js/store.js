@@ -36,7 +36,7 @@ function adopt(data) {
   S.workouts.sort((a, b) => b.start - a.start);
   // 나중에 추가된 기본 스트레칭 루틴은 한 번만 넣어 준다. 지운 것은 다시 넣지 않는다.
   const given = data.given || ['s-upper', 's-lower', 's-full'];
-  for (const r of STRETCH_ROUTINES) if (!given.includes(r.id) && !S.stretches.some((x) => x.id === r.id)) S.stretches.push(structuredClone(r));
+  S.stretches.unshift(...structuredClone(STRETCH_ROUTINES.filter((r) => !given.includes(r.id) && !S.stretches.some((x) => x.id === r.id))));
   S.given = f.given;
 }
 export async function load() {
