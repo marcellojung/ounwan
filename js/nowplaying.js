@@ -3,6 +3,8 @@
 const ms = globalThis.navigator?.mediaSession;
 export const canShowOnLock = !!ms && typeof globalThis.MediaMetadata === 'function';
 let el, cur = null;
+// 운동 id로 동작 그림을 주는 함수. app.js가 넣어 준다. 아직 없으면 만들어 두고 ready를 부른다.
+export const art = { get: () => null };
 
 export function silentWav(sec = 20, rate = 8000) {
   const n = sec * rate, b = new Uint8Array(44 + n).fill(128), v = new DataView(b.buffer), text = (at, s) => [...s].forEach((c, i) => { b[at + i] = c.charCodeAt(0); });
@@ -33,6 +35,7 @@ export function showOnLock(state) {
   if (!was) session('playback');
   resumeLock();
   const left = state.end ? state.end - Date.now() : 0, resting = left > 0;
-  ms.metadata = new MediaMetadata({ title: resting && state.timer === '휴식' ? `휴식 중 · 다음 ${state.name}` : state.name, artist: state.detail, album: state.total ? `오운완 ${state.done}/${state.total} 완료` : '오운완', artwork: [{ src: new URL('icons/icon-512.png', document.baseURI).href, sizes: '512x512', type: 'image/png' }] });
+  const img = state.ex && art.get(state.ex, () => { if (cur?.ex === state.ex) showOnLock(cur); });
+  ms.metadata = new MediaMetadata({ title: resting && state.timer === '휴식' ? `휴식 중 · 다음 ${state.name}` : state.name, artist: state.detail, album: state.total ? `오운완 ${state.done}/${state.total} 완료` : '오운완', artwork: [img ? { src: img, sizes: '512x512', type: 'image/jpeg' } : { src: new URL('icons/icon-512.png', document.baseURI).href, sizes: '512x512', type: 'image/png' }] });
   try { ms.setPositionState(position(state)); } catch { /* 막대 없이 글자만 보인다 */ }
 }

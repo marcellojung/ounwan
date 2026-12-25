@@ -3,7 +3,7 @@ import { EXERCISES, LIFT_ROUTINES, STRETCH_ROUTINES } from './data/exercises.js'
 import { historyOf, autoTitle, num, doneSets } from './calc.js';
 import { isNative, native, syncWorkout } from './native.js';
 
-const fresh = () => ({ v: 1, settings: { bodyKg: 70, rest: 60, sound: true, awake: true, lastBackup: 0 }, routines: structuredClone(LIFT_ROUTINES), stretches: structuredClone(STRETCH_ROUTINES), workouts: [], custom: [], videos: {}, notes: {} });
+const fresh = () => ({ v: 1, settings: { bodyKg: 70, rest: 60, sound: true, awake: true, lock: true, lastBackup: 0 }, routines: structuredClone(LIFT_ROUTINES), stretches: structuredClone(STRETCH_ROUTINES), workouts: [], custom: [], videos: {}, notes: {} });
 export const S = { ...fresh(), active: null };
 const byId = new Map(EXERCISES.map((e) => [e.id, e]));
 export const getEx = (id) => byId.get(id) || S.custom.find((e) => e.id === id) || { id, name: '삭제된 운동', group: '기타', equip: '', type: 'kg', main: [], sub: [], how: [], avoid: [] };

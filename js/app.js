@@ -3,6 +3,8 @@ import { h, icon, toast } from './dom.js';
 import { S, load, flushPending, leaveDb, saveActive } from './store.js';
 import { clock } from './calc.js';
 import { unlock, beep, awake } from './sound.js';
+import { art } from './nowplaying.js';
+import { artFor } from './lockart.js';
 import { home } from './screens/home.js';
 import { library, pick } from './screens/library.js';
 import { exercise } from './screens/exercise.js';
@@ -13,6 +15,7 @@ import { settings, routineEdit, draft } from './screens/settings.js';
 
 const routes = { home, library, pick, ex: exercise, stretch, play, history, log, workout, settings, routine: routineEdit };
 const TABS = [['home', 'home', '홈'], ['library', 'body', '운동'], ['stretch', 'stretch', '스트레칭'], ['history', 'cal', '기록']];
+art.get = artFor;
 const root = document.getElementById('app'), scroll = new Map();
 let cur = '', leave = null;
 

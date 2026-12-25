@@ -14,7 +14,7 @@ export function workoutLive(a, getEx) {
   const item = [...a.items.slice(a.idx), ...a.items.slice(0, a.idx)].find((i) => i.sets.some((s) => !s.done));
   if (!item) return { ...base, name: '모든 세트 완료', detail: '운동완료를 눌러 저장하세요', done, total: sets.length };
   const ex = getEx(item.ex), n = item.sets.findIndex((s) => !s.done), name = ex.name, detail = [`${n + 1}/${item.sets.length}세트`, goal(ex, item.sets[n])].filter(Boolean).join(' · ');
-  return { ...base, name, detail, done, total: sets.length, ...(a.rest && { from: a.rest.end - a.rest.total * 1000, end: a.rest.end, alertTitle: '휴식 끝! 다음 세트', alertBody: `${name} ${detail}` }) };
+  return { ...base, ex: item.ex, name, detail, done, total: sets.length, ...(a.rest && { from: a.rest.end - a.rest.total * 1000, end: a.rest.end, alertTitle: '휴식 끝! 다음 세트', alertBody: `${name} ${detail}` }) };
 }
 
 let last = '', stretching = false;

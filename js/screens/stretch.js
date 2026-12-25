@@ -7,7 +7,8 @@ import { stage } from './exercise.js';
 import { pic, seg } from './common.js';
 import { beep } from '../sound.js';
 import { ago } from '../calc.js';
-import { syncStretch } from '../native.js';
+import { isNative, syncStretch } from '../native.js';
+import { artFor } from '../lockart.js';
 
 const READY = 5, all = EXERCISES.filter((e) => e.group === '스트레칭');
 const steps = (r) => r.items.flatMap((id) => { const e = getEx(id); return e.sides === 2 ? [{ e, side: 1 }, { e, side: 2 }] : [{ e, side: 0 }]; });
@@ -39,7 +40,7 @@ export function play(id) {
   const sideText = (s) => ['', '첫 번째 쪽', '반대쪽'][s.side];
   function live() {
     const s = list[i], n = list[i + 1], now = Date.now(), len = phase === 'ready' ? READY : r.sec;
-    syncStretch({ id: 's' + started, start: started, name: s.e.name, detail: paused ? '잠시 멈춤' : sideText(s) || `${i + 1}/${list.length}번째 동작`, done: i, total: list.length, timer: phase === 'ready' ? '준비' : '유지', after: '동작 끝',
+    syncStretch({ id: 's' + started, start: started, ex: s.e.id, name: s.e.name, detail: paused ? '잠시 멈춤' : sideText(s) || `${i + 1}/${list.length}번째 동작`, done: i, total: list.length, timer: phase === 'ready' ? '준비' : '유지', after: '동작 끝',
       ...(!paused && { from: Math.round(now - (len - left) * 1000), end: Math.round(now + left * 1000), ...(phase === 'hold' && { alertTitle: n ? '다음 동작으로 넘어가세요' : '스트레칭 끝!', alertBody: n ? [n.e.name, sideText(n)].filter(Boolean).join(' · ') : r.name }) }) }, S, getEx);
   }
   function show() {
@@ -62,5 +63,7 @@ export function play(id) {
     big.textContent = s; cap.textContent = phase === 'ready' ? '준비' : '초 유지'; ring.classList.toggle('ready', phase === 'ready'); css(ring, { '--p': phase === 'ready' ? 0 : 1 - left / r.sec });
   };
   tickers.add(tick); show(); tick();
+  // 잠긴 뒤 다음 동작으로 넘어가도 그림이 있도록 미리 만들어 둔다.
+  if (!isNative && S.settings.lock) r.items.forEach((x, k) => setTimeout(() => artFor(x), 400 * (k + 1)));
   return { full: true, onleave: () => { tickers.delete(tick); syncStretch(null, S, getEx); const v = viewer(); v.canvas.style.transform = ''; v.playing = true; v.stop(); }, el: h('main', { class: 'screen play' }, h('header', { class: 'wtop' }, iconBtn('x', '끝내기', quit), h('div', { class: 'wtime' }, r.name), h('span', { class: 'icon-btn' })), dash, box, h('div', { class: 'pinfo' }, name, side, ring, cue, next), h('div', { class: 'pctl' }, iconBtn('left', '이전 동작', () => step(-1)), playBtn, iconBtn('skip', '다음 동작', () => step(1)))) };
 }

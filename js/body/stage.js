@@ -74,6 +74,17 @@ export function thumb(cv, id, heat, t) {
   if (hit) { paint(cv, hit); return; }
   enqueue(cv, () => { let s = thumbs.get(id); if (!s) { s = drawThumb(id, heat, t); if (!s) return; thumbs.set(id, s); } paint(cv, s); });
 }
+// 재생 카드용 그림: 시작 자세(흐리게)와 끝 자세를 한 장에 겹쳐 움직임을 보여 준다.
+export function motionArt(id, heat, size = 512) {
+  const m = motion(id), n = Math.round(size * 0.74), cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.width = cv.height = size;
+  const bg = g.createLinearGradient(0, 0, 0, size); bg.addColorStop(0, '#34343b'); bg.addColorStop(1, '#17171a'); g.fillStyle = bg; g.fillRect(0, 0, size, size);
+  for (const [t, at, alpha] of [[0, 0, 0.5], [1, size - n, 1]]) {
+    const r = offscreen(n, n); if (!r) return null;
+    r.setHeat(heat); r.draw(sceneAt(m, m.frames ? t / 2 : t).items, camera(m.frame, m.cam[0], m.cam[1], 1, 1.08), { floor: false });
+    g.globalAlpha = alpha; g.drawImage(r.canvas, at, at);
+  }
+  return cv.toDataURL('image/jpeg', 0.9);
+}
 // 앞·뒤 전신 그림. heat는 근육별 0~1.
 export function bodyMap(cv, heat, back) {
   enqueue(cv, () => {
