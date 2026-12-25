@@ -2,10 +2,11 @@ import { h, icon, iconBtn, sheet, confirmSheet } from '../dom.js';
 import { S, getEx, removeWorkout, editWorkout, flush } from '../store.js';
 import { go, swap, back, refresh } from '../app.js';
 import { totals, heatOf, doneSets, bestOf, newRecord, kg, num, fmtFull } from '../calc.js';
-import { maps, pic } from './common.js';
+import { maps, pic, seg } from './common.js';
 import { workoutCard, begin } from './home.js';
+import { stats } from './stats.js';
 
-const view = { y: 0, m: 0 };
+const view = { y: 0, m: 0, tab: 'cal' };
 export function history() {
   const now = new Date(); if (!view.y) { view.y = now.getFullYear(); view.m = now.getMonth(); }
   const first = new Date(view.y, view.m, 1), days = new Date(view.y, view.m + 1, 0).getDate(), pad = (first.getDay() + 6) % 7, end = new Date(view.y, view.m + 1, 1).getTime();
@@ -13,7 +14,9 @@ export function history() {
   const lifts = month.filter((w) => w.kind !== 'stretch'), vol = lifts.reduce((s, w) => s + totals(w, getEx).volume, 0), min = month.reduce((s, w) => s + totals(w, getEx).minutes, 0);
   const move = (d) => { const n = new Date(view.y, view.m + d, 1); view.y = n.getFullYear(); view.m = n.getMonth(); refresh(); }, isNow = view.y === now.getFullYear() && view.m === now.getMonth();
   const open = (ws) => (ws.length === 1 ? go('log/' + ws[0].id) : sheet(`${view.m + 1}월 ${new Date(ws[0].start).getDate()}일`, h('div', { class: 'cards' }, ws.map(workoutCard))));
-  return h('main', { class: 'screen' }, h('header', { class: 'home-top' }, h('h1', {}, '기록')),
+  const top = [h('header', { class: 'home-top' }, h('h1', {}, '기록')), seg([['cal', '달력'], ['stats', '통계']], view.tab, (v) => { view.tab = v; refresh(); })];
+  if (view.tab === 'stats') return h('main', { class: 'screen' }, top, stats());
+  return h('main', { class: 'screen' }, top,
     h('div', { class: 'cal-head' }, iconBtn('left', '이전 달', () => move(-1)), h('h2', { class: 'num' }, `${view.y}년 ${view.m + 1}월`), iconBtn('right', '다음 달', () => move(1), isNow ? 'off' : '')),
     h('div', { class: 'cal' }, ['월', '화', '수', '목', '금', '토', '일'].map((d) => h('span', { class: 'dim small' }, d)), Array.from({ length: pad }, () => h('span', {})), Array.from({ length: days }, (_, i) => { const d = i + 1, ws = by.get(d), today = isNow && d === now.getDate(), cls = `cday num ${ws?.some((w) => w.kind !== 'stretch') ? 'did' : ws ? 'str' : ''} ${today ? 'today' : ''}`; return ws ? h('button', { class: cls, 'aria-label': `${d}일 기록 ${ws.length}개`, onclick: () => open(ws) }, d) : h('span', { class: cls }, d); })),
     h('p', { class: 'legend dim small' }, h('i', { class: 'did' }), '근력·유산소', h('i', { class: 'str' }), '스트레칭만 한 날'),

@@ -5,6 +5,7 @@ export const MUSCLE_KO = { neck: '목', traps: '승모근', shoulders: '어깨',
 
 const x = (id, name, group, equip, main, sub, how, avoid, o = {}) => ({ id, name, group, equip, main: main.split(' '), sub: sub ? sub.split(' ') : [], how, avoid, type: 'kg', ...o });
 
+import { AREAS, AREA_OF, STRETCH_MORE } from './stretches.js';
 export const EXERCISES = [
   // 가슴
   x('benchBar', '바벨 플랫 벤치 프레스', '가슴', '바벨', 'chest', 'triceps shoulders',
@@ -208,7 +209,8 @@ export const EXERCISES = [
     ['bHam', '밴드로 누워서 다리 당기기', 'hamstrings calves', 2, ['누워서 한쪽 발바닥에 밴드를 걸고 두 손으로 잡는다.', '무릎을 편 채 다리를 천천히 든다.', '허벅지 뒤가 당기는 곳에서 멈추고 숨을 내쉰다.'], ['밴드가 발에서 미끄러지지 않게 발 가운데에 건다.', '반대쪽 다리가 뜨지 않게 한다.'], '밴드'],
     ['bBridge', '밴드 엉덩이 들기', 'glutes hamstrings', 1, ['고리 밴드를 무릎 위에 두르고 누워 무릎을 세운다.', '무릎을 살짝 벌려 밴드를 팽팽하게 한다.', '엉덩이를 조이며 들었다가 천천히 내린다.'], ['무릎이 안으로 모이지 않게 한다.', '허리를 꺾어 더 높이 들지 않는다.'], '밴드'],
     ['bWalk', '밴드 옆으로 걷기', 'glutes', 2, ['고리 밴드를 무릎 위에 두르고 살짝 앉는다.', '밴드가 팽팽하도록 발을 골반 너비로 둔다.', '낮은 자세 그대로 옆으로 한 걸음씩 걷는다.'], ['두 발을 완전히 붙이지 않는다.', '몸을 좌우로 흔들지 않는다.'], '밴드'],
-  ].map(([id, name, m, sides, how, avoid, tool]) => x(id, name, '스트레칭', tool || '맨몸', m, '', how, avoid, { type: 'sec', sides })),
+  ].map(([id, name, m, sides, how, avoid, tool]) => x(id, name, '스트레칭', tool || '맨몸', m, '', how, avoid, { type: 'sec', sides, area: AREAS[AREA_OF[id]] })),
+  ...STRETCH_MORE.map(([id, name, m, sides, how, avoid, area]) => x(id, name, '스트레칭', '맨몸', m, '', how, avoid, { type: 'sec', sides, area: AREAS[area] })),
 ];
 
 export const STRETCH_TOOLS = ['맨몸', '폼롤러', '밴드'];
@@ -221,6 +223,9 @@ export const LIFT_ROUTINES = [
 export const STRETCH_ROUTINES = [
   { id: 's-neckback', name: '거북목 · 허리', sec: 30, note: '앞쪽은 풀고 뒤쪽은 힘을 기르는 순서입니다. 하루 한 번, 두 달은 이어 가세요. 아프거나 저리면 멈추세요.', items: ['sNeck', 'nScm', 'nOpen', 'nChin', 'nW', 'sCatCow', 'sHip', 'sGlute', 'cBridge', 'cBug'] },
   { id: 's-desk', name: '업무 중 목 풀기', sec: 20, note: '의자에 앉거나 서서 합니다. 머리가 무거워지기 전에 틈틈이 하세요.', items: ['nOpen', 'nChin', 'sNeck', 'nScm', 'nW'] },
+  { id: 's-warm', name: '운동 전 워밍업', sec: 30, note: '가볍게 움직여 몸을 데우는 순서입니다. 오래 늘리는 스트레칭은 운동 뒤에 하세요.', items: ['wMarch', 'wArm', 'wTrunk', 'wHip', 'wSwing', 'wSquat', 'wWorld'] },
+  { id: 's-morning', name: '아침에 몸 깨우기', sec: 20, note: '일어나서 바로 할 수 있는 부드러운 순서입니다.', items: ['cSide', 'wShoulder', 'hFold', 'sCatCow', 'cThread', 'sChild'] },
+  { id: 's-sit', name: '오래 앉은 날', sec: 30, note: '앉아 있는 동안 굳는 고관절 앞쪽, 엉덩이, 등 위쪽을 풉니다.', items: ['sHip', 'qCouch', 'gSeat', 'gPigeon', 'cSphinx', 'cWall', 'hHeel'] },
   { id: 's-upper', name: '상체 운동 후', sec: 30, items: ['sNeck', 'sChest', 'sShoulder', 'sTriceps', 'sCobra', 'sChild'] },
   { id: 's-lower', name: '하체 운동 후', sec: 30, items: ['sQuad', 'sHip', 'sHam', 'sGlute', 'sButterfly', 'sCalf'] },
   { id: 's-full', name: '자기 전 전신', sec: 30, items: ['sCatCow', 'sChild', 'sDog', 'sCobra', 'sGlute', 'sTwist', 'sKnees'] },

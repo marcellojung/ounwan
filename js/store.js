@@ -3,7 +3,7 @@ import { EXERCISES, LIFT_ROUTINES, STRETCH_ROUTINES } from './data/exercises.js'
 import { historyOf, autoTitle, num, doneSets, lastSetAt } from './calc.js';
 import { isNative, native, syncWorkout } from './native.js';
 
-const fresh = () => ({ v: 1, settings: { bodyKg: 70, rest: 60, sound: true, awake: true, lock: true, call: 2, lastBackup: 0 }, routines: structuredClone(LIFT_ROUTINES), stretches: structuredClone(STRETCH_ROUTINES), workouts: [], custom: [], videos: {}, notes: {}, given: STRETCH_ROUTINES.map((r) => r.id) });
+const fresh = () => ({ v: 1, settings: { bodyKg: 70, rest: 60, sound: true, awake: true, lock: true, call: 2, voice: false, goal: 3, checks: ['workout', 'stretch', 'water', 'meal', 'sleep', 'weight', 'steps'], lastBackup: 0 }, routines: structuredClone(LIFT_ROUTINES), stretches: structuredClone(STRETCH_ROUTINES), workouts: [], custom: [], videos: {}, notes: {}, basics: {}, days: {}, habits: [], foods: [], plan: null, given: STRETCH_ROUTINES.map((r) => r.id) });
 export const S = { ...fresh(), active: null };
 const byId = new Map(EXERCISES.map((e) => [e.id, e]));
 export const getEx = (id) => byId.get(id) || S.custom.find((e) => e.id === id) || { id, name: '삭제된 운동', group: '기타', equip: '', type: 'kg', main: [], sub: [], how: [], avoid: [] };
@@ -36,7 +36,7 @@ function adopt(data) {
   S.workouts.sort((a, b) => b.start - a.start);
   // 나중에 추가된 기본 스트레칭 루틴은 한 번만 넣어 준다. 지운 것은 다시 넣지 않는다.
   const given = data.given || ['s-upper', 's-lower', 's-full'];
-  S.stretches.unshift(...structuredClone(STRETCH_ROUTINES.filter((r) => !given.includes(r.id) && !S.stretches.some((x) => x.id === r.id))));
+  S.stretches.push(...structuredClone(STRETCH_ROUTINES.filter((r) => !given.includes(r.id) && !S.stretches.some((x) => x.id === r.id))));
   S.given = f.given;
 }
 export async function load() {

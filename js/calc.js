@@ -96,3 +96,13 @@ export function callAt(a, getEx, base, n, min) {
   const next = pending(a); if (next && getEx(next.ex).type === 'cardio') return null; // 유산소는 하는 동안 폰을 안 만진다
   return base + (n + 1) * min * 60000;
 }
+
+// 고른 부위를 번갈아 가며 시간에 맞게 스트레칭을 고른다. 덜 해 본 동작이 먼저다.
+export function quickPlan(list, areas, min, sec, ready, workouts = []) {
+  const n = {}; for (const w of workouts) if (w.kind === 'stretch') for (const i of w.items) n[i.ex] = (n[i.ex] || 0) + 1;
+  const piles = areas.map((a) => list.filter((e) => e.area === a).sort((x, y) => (n[x.id] || 0) - (n[y.id] || 0))), out = [];
+  let left = min * 60;
+  for (let k = 0; piles.some((p) => p[k]); k++) for (const p of piles) { const e = p[k]; if (!e) continue; const t = (e.sides === 2 ? 2 : 1) * (sec + ready); if (t <= left + ready) { out.push(e); left -= t; } }
+  return { sec, items: list.filter((e) => out.includes(e)).sort((a, b) => ORDER(a) - ORDER(b)).map((e) => e.id) };
+}
+const LAST = ['등·코어', '엉덩이·고관절', '안쪽 허벅지', '뒤허벅지'], ORDER = (e) => (e.area === '워밍업' ? 0 : LAST.includes(e.area) ? 2 : 1); // 서서 하는 것부터 바닥으로

@@ -12,6 +12,8 @@ export function pic(ex, cls = '') {
   if (!has3d(ex)) return h('div', { class: `pic none ${cls}` }, ex.name.slice(0, 1));
   const c = h('canvas', { class: `pic ${cls}`, width: 1, height: 1, 'aria-hidden': 'true' }); thumb(c, ex.id, heatFor(ex)); return c;
 }
+// 엑스레이 그림. id는 b:squat처럼 기본기 동작 이름
+export function xpic(b, cls = '') { const c = h('canvas', { class: `pic ${cls}`, width: 1, height: 1, 'aria-hidden': 'true' }); thumb(c, 'b:' + b.id, heatFor(b), b.motion.loop ? 0 : 1, true); return c; }
 export const head = (title, { right, fallback, sub } = {}) => h('header', { class: 'top' }, iconBtn('left', '뒤로', () => back(fallback)), h('div', { class: 'top-t' }, h('h1', {}, title), sub && h('p', { class: 'dim' }, sub)), right || h('span', { class: 'icon-btn' }));
 export function maps(heat) {
   const a = h('canvas', { width: 1, height: 1 }), b = h('canvas', { width: 1, height: 1 }); bodyMap(a, heat, false); bodyMap(b, heat, true);

@@ -10,9 +10,13 @@ export function h(tag, props, ...kids) {
   add(el, kids); return el;
 }
 function add(el, kids) { for (const c of kids) { if (Array.isArray(c)) add(el, c); else if (c !== null && c !== undefined && c !== false) el.append(c); } }
+// 안을 새로 채운다. h처럼 배열을 펴고 빈 값은 건너뛴다.
+export const fill = (el, ...kids) => { el.replaceChildren(...h('div', {}, kids).childNodes); return el; };
 export const css = (el, vars) => { for (const k in vars) el.style.setProperty(k, vars[k]); return el; };
 
 const P = {
+  bone: '<path d="M8.500 10.500 13.500 15.500M8.200 10.800a2.300 2.300 0 1 1-2.900-2.900 2.300 2.300 0 1 1 3.700-2.300c.4 1-.1 2-.5 2.700l5.200 5.200c.7-.4 1.700-.9 2.700-.5a2.300 2.300 0 1 1-2.300 3.700 2.300 2.300 0 1 1-2.900-2.900z" transform="translate(1.500 1.200)"/>',
+  drop: '<path d="M12 3.500c3.500 4.200 5.500 7 5.500 10a5.500 5.500 0 0 1-11 0c0-3 2-5.800 5.500-10z"/>', moon: '<path d="M19 14.500A7.500 7.500 0 0 1 9.500 5a7.500 7.500 0 1 0 9.500 9.500z"/>', scale: '<rect x="4" y="5" width="16" height="14.500" rx="3"/><path d="M8.500 10a5 5 0 0 1 7 0L12 13z"/>', meal: '<path d="M7 4v6.500M4.500 4v4a2.500 2.500 0 0 0 5 0V4M7 10.500V20M16.500 4c-2 1.500-3 4-3 7h3zM16.500 4v16"/>', walk: '<circle cx="13" cy="4.500" r="1.800"/><path d="M12.500 8.500 11 14l3.500 3 1 4M11 14l-1.500 3.500L6.500 20M12.500 8.500 8.500 10.500 7.500 14M12.500 8.500l3 3.500 3 .5"/>', chart: '<path d="M4.500 19.500h15M7.500 16v-4.500M12 16V6.500M16.500 16V9.500"/>',
   home: '<path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
   body: '<circle cx="12" cy="5" r="2.4"/><path d="M5 9.5c4.5 1.4 9.500 1.400 14 0M12 10.500v4.500M12 15l-3.500 6M12 15l3.500 6"/>',
   stretch: '<circle cx="6.500" cy="7" r="2.200"/><path d="M4 19h16M6 19c0-5 2-7 5.500-7.500L20 9M11.500 11.500 15 19"/>',

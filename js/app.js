@@ -13,10 +13,13 @@ import { exercise } from './screens/exercise.js';
 import { stretch, play } from './screens/stretch.js';
 import { history, log } from './screens/history.js';
 import { workout } from './screens/workout.js';
+import { basics, lesson } from './screens/basics.js';
+import { plan, recover } from './screens/plan.js';
+import { meal } from './screens/today.js';
 import { settings, routineEdit, draft } from './screens/settings.js';
 
-const routes = { home, library, pick, ex: exercise, stretch, play, history, log, workout, settings, routine: routineEdit };
-const TABS = [['home', 'home', '홈'], ['library', 'body', '운동'], ['stretch', 'stretch', '스트레칭'], ['history', 'cal', '기록']];
+const routes = { home, library, pick, ex: exercise, stretch, play, basics, lesson, history, log, plan, recover, meal, workout, settings, routine: routineEdit };
+const TABS = [['home', 'home', '홈'], ['library', 'body', '운동'], ['basics', 'bone', '기본기'], ['stretch', 'stretch', '스트레칭'], ['history', 'cal', '기록']];
 art.get = artFor;
 const root = document.getElementById('app'), scroll = new Map();
 let cur = '', leave = null;
@@ -44,7 +47,7 @@ function render(keep) {
   tabs.hidden = !!full;
   tabs.replaceChildren(...(full ? [] : [mini(), h('div', { class: 'tabs-in' }, TABS.map(([id, ic, label]) => h('button', { class: id === name || (id === 'history' && name === 'log') || (id === 'library' && name === 'ex') ? 'on' : '', onclick: () => { if (name !== id) go(id); else window.scrollTo({ top: 0, behavior: 'smooth' }); } }, icon(ic), h('span', {}, label))))].filter(Boolean)));
   window.scrollTo(0, keep ? y : TABS.some((t) => t[0] === name) ? scroll.get(path) || 0 : 0);
-  awake(name === 'workout' || name === 'play');
+  awake(name === 'workout' || name === 'play' || name === 'lesson');
 }
 function mini() {
   if (!S.active) return null;
