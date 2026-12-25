@@ -1,7 +1,8 @@
-# github.io에는 웹 앱 실행 파일만 올린다. 나머지는 이 맥에만 둔다.
+# github.io에는 웹 앱 실행 파일과 README만 올린다. 나머지는 이 맥에만 둔다.
 /*
 !/.gitignore
 !/.nojekyll
+!/README.md
 !/index.html
 !/manifest.webmanifest
 !/sw.js
