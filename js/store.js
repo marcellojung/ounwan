@@ -1,9 +1,9 @@
 // 모든 데이터는 이 폰 안(IndexedDB)에만 저장한다.
 import { EXERCISES, LIFT_ROUTINES, STRETCH_ROUTINES } from './data/exercises.js';
-import { historyOf, autoTitle, num, doneSets } from './calc.js';
+import { historyOf, autoTitle, num, doneSets, lastSetAt } from './calc.js';
 import { isNative, native, syncWorkout } from './native.js';
 
-const fresh = () => ({ v: 1, settings: { bodyKg: 70, rest: 60, sound: true, awake: true, lock: true, lastBackup: 0 }, routines: structuredClone(LIFT_ROUTINES), stretches: structuredClone(STRETCH_ROUTINES), workouts: [], custom: [], videos: {}, notes: {} });
+const fresh = () => ({ v: 1, settings: { bodyKg: 70, rest: 60, sound: true, awake: true, lock: true, call: 2, lastBackup: 0 }, routines: structuredClone(LIFT_ROUTINES), stretches: structuredClone(STRETCH_ROUTINES), workouts: [], custom: [], videos: {}, notes: {}, given: STRETCH_ROUTINES.map((r) => r.id) });
 export const S = { ...fresh(), active: null };
 const byId = new Map(EXERCISES.map((e) => [e.id, e]));
 export const getEx = (id) => byId.get(id) || S.custom.find((e) => e.id === id) || { id, name: '삭제된 운동', group: '기타', equip: '', type: 'kg', main: [], sub: [], how: [], avoid: [] };
@@ -34,6 +34,10 @@ function adopt(data) {
   const f = fresh();
   Object.assign(S, f, data, { settings: { ...f.settings, ...(data.settings || {}) } });
   S.workouts.sort((a, b) => b.start - a.start);
+  // 나중에 추가된 기본 스트레칭 루틴은 한 번만 넣어 준다. 지운 것은 다시 넣지 않는다.
+  const given = data.given || ['s-upper', 's-lower', 's-full'];
+  for (const r of STRETCH_ROUTINES) if (!given.includes(r.id) && !S.stretches.some((x) => x.id === r.id)) S.stretches.push(structuredClone(r));
+  S.given = f.given;
 }
 export async function load() {
   let data = await tx('readonly', (s) => s.get('main'));
@@ -74,7 +78,7 @@ export function addItems(ids) { const a = S.active, at = a.items.length; for (co
 // 끝내기를 잊었으면 마지막 세트 시각을 끝난 시각으로 본다.
 export function endTime(a) {
   if (a.editId) return a.end;
-  const last = Math.max(0, ...a.items.flatMap((i) => i.sets.map((s) => s.at || 0))), now = Date.now();
+  const last = lastSetAt(a), now = Date.now();
   return last && now - last > 20 * 60000 ? last + 60000 : now;
 }
 export function finishWorkout() {

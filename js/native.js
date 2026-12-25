@@ -1,5 +1,5 @@
 // 잠금화면에 보낼 내용을 만들고, 아이폰 앱(ios/)이면 앱으로, 웹 앱이면 재생 카드로 보낸다.
-import { num, kg } from './calc.js';
+import { num, kg, pending } from './calc.js';
 import { showOnLock } from './nowplaying.js';
 const port = globalThis.webkit?.messageHandlers?.ounwan;
 export const isNative = !!port;
@@ -11,9 +11,10 @@ export function workoutLive(a, getEx) {
   if (!a || a.editId) return null;
   const base = { id: a.id, start: a.start, timer: '휴식', after: '휴식 끝' }, sets = a.items.flatMap((i) => i.sets), done = sets.filter((s) => s.done).length;
   if (!a.items.length) return { ...base, name: '운동 준비 중', detail: '운동을 골라 주세요', done: 0, total: 0 };
-  const item = [...a.items.slice(a.idx), ...a.items.slice(0, a.idx)].find((i) => i.sets.some((s) => !s.done));
-  if (!item) return { ...base, name: '모든 세트 완료', detail: '운동완료를 눌러 저장하세요', done, total: sets.length };
+  const item = pending(a);
+  if (!item) return { ...base, name: a.call ? '운동을 저장해 주세요' : '모든 세트 완료', detail: '운동완료를 눌러 저장하세요', done, total: sets.length };
   const ex = getEx(item.ex), n = item.sets.findIndex((s) => !s.done), name = ex.name, detail = [`${n + 1}/${item.sets.length}세트`, goal(ex, item.sets[n])].filter(Boolean).join(' · ');
+  if (a.call) return { ...base, ex: item.ex, name: '다음 세트 할 시간입니다', detail: `${name} ${detail}`, done, total: sets.length };
   return { ...base, ex: item.ex, name, detail, done, total: sets.length, ...(a.rest && { from: a.rest.end - a.rest.total * 1000, end: a.rest.end, alertTitle: '휴식 끝! 다음 세트', alertBody: `${name} ${detail}` }) };
 }
 

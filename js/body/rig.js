@@ -6,7 +6,7 @@ export const L = { waist: 0.1, chest: 0.13, neck: 0.29, shoulder: [0.185, 0.225,
 const SKIN = [0.5, 0.505, 0.52];
 const mir = (v) => v && [-v[0], v[1], v[2]];
 
-function mirrorArm(a) { return a && { ...a, h: mir(a.h), H: mir(a.H), e: mir(a.e), u: mir(a.u), f: mir(a.f), g: mir(a.g) }; }
+function mirrorArm(a) { return a && { ...a, h: mir(a.h), H: mir(a.H), e: mir(a.e), u: mir(a.u), f: mir(a.f), g: mir(a.g), flat: mir(a.flat) }; }
 function mirrorLeg(l) { return l && { ...l, k: mir(l.k), n: mir(l.n), t: mir(l.t), s: mir(l.s), yaw: l.yaw === undefined ? undefined : -l.yaw }; }
 
 // 한쪽만 적은 자세를 양쪽으로 채운다.
@@ -15,7 +15,7 @@ export function full(p) {
     a: p.a, b: p.b || mirrorArm(p.a), l: p.l, r: p.r || mirrorLeg(p.l) };
 }
 
-const DIRS = new Set(['u', 'f', 't', 's', 'e', 'n', 'g']);
+const DIRS = new Set(['u', 'f', 't', 's', 'e', 'n', 'g', 'flat']);
 function blendLimb(a, b, t) {
   const o = {};
   for (const k in a) {
@@ -68,7 +68,7 @@ export function solve(pose, hands = 'fist') {
     const target = A.H ? add(J.chestMid, apply3(Rc, A.H)) : A.h;
     for (let pass = 0; pass < 2; pass++) {
       if (target) {
-        const r = ik(S, target, L.upperArm, L.forearm + L.grip, A.e || [sx, -1, 0]);
+        const r = ik(S, target, L.upperArm, L.forearm + (A.flat ? 0 : L.grip), A.e || [sx, -1, 0]);
         up = norm(sub(r.J, S)); fo = norm(sub(r.E, r.J)); if (pass) J.miss = Math.max(J.miss, r.miss);
       } else { up = norm(A.u); fo = norm(A.f); }
       if (!pass) { // 팔을 들면 어깨뼈도 따라 올라간다.
@@ -76,7 +76,7 @@ export function solve(pose, hands = 'fist') {
         S = add(S, apply3(Rc, [-sx * 0.02 * lift, 0.04 * lift, 0]));
       }
     }
-    const El = add(S, mul(up, L.upperArm)), Wr = add(El, mul(fo, L.forearm)), Gr = add(Wr, mul(fo, L.grip));
+    const El = add(S, mul(up, L.upperArm)), Wr = add(El, mul(fo, L.forearm)), Gr = add(Wr, mul(A.flat ? norm(A.flat) : fo, L.grip));
     // 이두 쪽 = 팔뚝이 접히는 방향
     const front = ortho(fo, up);
     const rest = add(mul(Rc[2], -dot(up, Rc[1]) + Math.abs(dot(up, Rc[0]))), mul(Rc[1], dot(up, Rc[2])));
@@ -86,7 +86,8 @@ export function solve(pose, hands = 'fist') {
     const Ff = ortho(Fu, fo) && bend < 0.99 ? Fu : (ortho(mul(up, -1), fo) || Fu);
     put('forearm', bone(fo, Ff), El, flip);
     // 손: g는 손바닥이 향하는 방향(없으면 팔뚝 앞면)
-    put(A.palm || hands === 'palm' ? 'palm' : 'fist', bone(fo, A.g || Ff), Wr, flip);
+    // flat: 바닥을 짚은 손. h는 손목 위치, flat은 손가락이 향하는 방향
+    put(A.palm || A.flat || hands === 'palm' ? 'palm' : 'fist', A.flat ? bone(A.flat, [0, -1, 0]) : bone(fo, A.g || Ff), Wr, flip);
     J[side] = { S, El, Wr, Gr, up, fo };
   }
 

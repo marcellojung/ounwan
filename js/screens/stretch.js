@@ -1,7 +1,8 @@
 import { h, icon, iconBtn, sheet, css } from '../dom.js';
 import { S, getEx, save, logStretch } from '../store.js';
 import { go, swap, tickers } from '../app.js';
-import { EXERCISES, MUSCLE_KO } from '../data/exercises.js';
+import { EXERCISES, MUSCLE_KO, STRETCH_TOOLS } from '../data/exercises.js';
+import { MOTIONS } from '../body/motions.js';
 import { viewer } from '../body/stage.js';
 import { stage } from './exercise.js';
 import { pic, seg } from './common.js';
@@ -11,6 +12,8 @@ import { isNative, syncStretch } from '../native.js';
 import { artFor } from '../lockart.js';
 
 const READY = 5, all = EXERCISES.filter((e) => e.group === '스트레칭');
+// 가만히 버티는 동작인지, 반복해서 움직이는 동작인지
+const holds = (e) => MOTIONS[e.id]?.hold ?? !MOTIONS[e.id];
 const steps = (r) => r.items.flatMap((id) => { const e = getEx(id); return e.sides === 2 ? [{ e, side: 1 }, { e, side: 2 }] : [{ e, side: 0 }]; });
 const mins = (r) => Math.round((steps(r).length * (r.sec + READY)) / 60);
 
@@ -19,12 +22,12 @@ export function stretch() {
     h('div', { class: 'cards' }, S.stretches.map((r) => { const last = S.workouts.find((w) => w.kind === 'stretch' && w.title === r.name); return h('article', { class: 'card routine st' },
       h('button', { class: 'card-main', onclick: () => detail(r) }, h('div', { class: 'row' }, h('h3', {}, r.name), h('span', { class: 'dim small' }, `약 ${mins(r)}분${last ? ' · ' + ago(last.start) : ''}`)), h('div', { class: 'pics' }, r.items.slice(0, 5).map((i) => pic(getEx(i), 's')), r.items.length > 5 && h('span', { class: 'dim num' }, `+${r.items.length - 5}`))),
       h('button', { class: 'btn soft', 'aria-label': `${r.name} 시작`, onclick: () => go('play/' + r.id) }, '시작')); })),
-    h('div', { class: 'sec-head' }, h('h2', {}, '동작 하나씩')),
-    h('div', { class: 'grid' }, all.map((e) => h('button', { class: 'tile', onclick: () => go('ex/' + e.id) }, pic(e), h('b', {}, e.name), h('span', { class: 'dim small' }, e.main.map((m) => MUSCLE_KO[m]).join(', '))))));
+    STRETCH_TOOLS.map((t) => [h('div', { class: 'sec-head' }, h('h2', {}, `${t} 동작`)),
+    h('div', { class: 'grid' }, all.filter((e) => e.equip === t).map((e) => h('button', { class: 'tile', onclick: () => go('ex/' + e.id) }, pic(e), h('b', {}, e.name), h('span', { class: 'dim small' }, e.main.map((m) => MUSCLE_KO[m]).join(', ')))))]));
 }
 function detail(r) {
   sheet(r.name, (close) => { const cap = h('p', { class: 'dim' }), box = h('div', {}); const draw = () => { cap.textContent = `약 ${mins(r)}분 · 좌우가 있는 동작은 양쪽을 따로 합니다.`; box.replaceChildren(seg([20, 30, 45, 60].map((v) => [v, `${v}초`]), r.sec, (v) => { r.sec = v; save(); draw(); })); }; draw();
-    return [cap, h('div', { class: 'field' }, '한 동작 유지 시간', box), h('ul', { class: 'plain' }, r.items.map((i) => { const e = getEx(i); return h('li', { class: 'xrow' }, pic(e, 's'), h('b', { class: 'grow' }, e.name), h('span', { class: 'dim small' }, e.sides === 2 ? '좌우' : '')); })),
+    return [cap, h('div', { class: 'field' }, '한 동작 시간', box), h('ul', { class: 'plain' }, r.items.map((i) => { const e = getEx(i); return h('li', { class: 'xrow' }, pic(e, 's'), h('b', { class: 'grow' }, e.name), h('span', { class: 'dim small' }, e.sides === 2 ? '좌우' : '')); })),
       h('div', { class: 'row2' }, h('button', { class: 'btn', onclick: () => { close(); go('routine/' + r.id); } }, icon('edit', 20), '수정'), h('button', { class: 'btn primary', onclick: () => { close(); go('play/' + r.id); } }, '시작'))]; });
 }
 
@@ -40,7 +43,7 @@ export function play(id) {
   const sideText = (s) => ['', '첫 번째 쪽', '반대쪽'][s.side];
   function live() {
     const s = list[i], n = list[i + 1], now = Date.now(), len = phase === 'ready' ? READY : r.sec;
-    syncStretch({ id: 's' + started, start: started, ex: s.e.id, name: s.e.name, detail: paused ? '잠시 멈춤' : sideText(s) || `${i + 1}/${list.length}번째 동작`, done: i, total: list.length, timer: phase === 'ready' ? '준비' : '유지', after: '동작 끝',
+    syncStretch({ id: 's' + started, start: started, ex: s.e.id, name: s.e.name, detail: paused ? '잠시 멈춤' : sideText(s) || `${i + 1}/${list.length}번째 동작`, done: i, total: list.length, timer: phase === 'ready' ? '준비' : holds(s.e) ? '유지' : '반복', after: '동작 끝',
       ...(!paused && { from: Math.round(now - (len - left) * 1000), end: Math.round(now + left * 1000), ...(phase === 'hold' && { alertTitle: n ? '다음 동작으로 넘어가세요' : '스트레칭 끝!', alertBody: n ? [n.e.name, sideText(n)].filter(Boolean).join(' · ') : r.name }) }) }, S, getEx);
   }
   function show() {
@@ -60,7 +63,7 @@ export function play(id) {
     left -= dt;
     if (left <= 0) { if (phase === 'ready') { phase = 'hold'; left = r.sec; lastBeep = 0; beep('go'); live(); } else { left = 0; beep('end'); return step(1); } }
     const s = Math.ceil(left); if (phase === 'hold' && s <= 3 && s !== lastBeep) { lastBeep = s; beep('tick'); }
-    big.textContent = s; cap.textContent = phase === 'ready' ? '준비' : '초 유지'; ring.classList.toggle('ready', phase === 'ready'); css(ring, { '--p': phase === 'ready' ? 0 : 1 - left / r.sec });
+    big.textContent = s; cap.textContent = phase === 'ready' ? '준비' : holds(list[i].e) ? '초 유지' : '초 반복'; ring.classList.toggle('ready', phase === 'ready'); css(ring, { '--p': phase === 'ready' ? 0 : 1 - left / r.sec });
   };
   tickers.add(tick); show(); tick();
   // 잠긴 뒤 다음 동작으로 넘어가도 그림이 있도록 미리 만들어 둔다.

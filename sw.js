@@ -1,6 +1,6 @@
 // tools/build-sw.mjs가 만든 파일입니다. 직접 고치지 마세요.
-const CACHE = 'ounwan-15e12e390efa';
-const FILES = ["./","./css/app.css","./icons/icon-180.png","./icons/icon-192.png","./icons/icon-512.png","./index.html","./js/app.js","./js/body/gl.js","./js/body/math.js","./js/body/motions.js","./js/body/props.js","./js/body/rig.js","./js/body/sculpt.js","./js/body/stage.js","./js/calc.js","./js/data/exercises.js","./js/data/videos.js","./js/dom.js","./js/lockart.js","./js/native.js","./js/nowplaying.js","./js/screens/common.js","./js/screens/exercise.js","./js/screens/history.js","./js/screens/home.js","./js/screens/library.js","./js/screens/settings.js","./js/screens/stretch.js","./js/screens/workout.js","./js/sound.js","./js/store.js","./manifest.webmanifest"];
+const CACHE = 'ounwan-9022b3d9ff62';
+const FILES = ["./","./css/app.css","./icons/icon-180.png","./icons/icon-192.png","./icons/icon-512.png","./index.html","./js/app.js","./js/body/gl.js","./js/body/math.js","./js/body/motions.js","./js/body/props.js","./js/body/rig.js","./js/body/sculpt.js","./js/body/stage.js","./js/calc.js","./js/call.js","./js/data/exercises.js","./js/data/videos.js","./js/dom.js","./js/lockart.js","./js/native.js","./js/nowplaying.js","./js/screens/common.js","./js/screens/exercise.js","./js/screens/history.js","./js/screens/home.js","./js/screens/library.js","./js/screens/settings.js","./js/screens/stretch.js","./js/screens/workout.js","./js/sound.js","./js/store.js","./js/update.js","./manifest.webmanifest"];
 self.addEventListener('install', (e) => e.waitUntil(
   caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(
@@ -10,3 +10,5 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
   e.respondWith(caches.open(CACHE).then((c) => c.match(e.request.mode === 'navigate' ? './' : e.request, { ignoreSearch: true })).then((r) => r || fetch(e.request)));
 });
+// "다시 부르기" 알림을 누르면 앱을 연다.
+self.addEventListener('notificationclick', (e) => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((l) => (l[0] ? l[0].focus() : self.clients.openWindow('./')))); });

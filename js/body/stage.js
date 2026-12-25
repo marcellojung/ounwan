@@ -26,7 +26,7 @@ export function sceneAt(m, t) {
 // 시작·끝 자세의 관절이 모두 들어오도록 카메라가 볼 중심과 반지름을 정한다.
 function frameOf(m) {
   const pts = [];
-  for (const t of m.frames ? [0, 0.25, 0.5, 0.75] : [0, 0.5, 1]) {
+  for (const t of m.frames ? m.frames.map((_, i) => i / m.frames.length) : [0, 0.5, 1]) {
     const { J } = solve(poseAt(m, t), m.hands);
     pts.push(J.pelvis, J.head, J.neck);
     for (const s of ['a', 'b']) pts.push(J[s].El, J[s].Gr);
@@ -66,7 +66,7 @@ function enqueue(cv, run, force) { queue.push({ cv, run, force }); if (!running)
 export function drawThumb(id, heat, t = 0.5, px = 168) {
   const m = motion(id), r = offscreen(px, px); if (!r) return null;
   r.setHeat(heat);
-  r.draw(sceneAt(m, m.frames ? 0.02 : t).items, camera(m.frame, m.cam[0], m.cam[1], 1, 1.06), { floor: false });
+  r.draw(sceneAt(m, m.frames ? m.at ?? 0.02 : t).items, camera(m.frame, m.cam[0], m.cam[1], 1, 1.06), { floor: false });
   return snapshot(r);
 }
 export function thumb(cv, id, heat, t) {

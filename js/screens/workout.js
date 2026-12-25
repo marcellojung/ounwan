@@ -6,6 +6,7 @@ import { historyOf, num, kg, clock, setLabel, ago, doneSets, totals, autoTitle }
 import { stage } from './exercise.js';
 import { pic } from './common.js';
 import { beep } from '../sound.js';
+import { busy } from '../call.js';
 
 const COLS = { kg: [['kg', 'KG', 'decimal'], ['reps', '렙', 'numeric']], body: [['kg', '추가 KG', 'decimal'], ['reps', '렙', 'numeric']], sec: [['sec', '초', 'numeric']], cardio: [['min', '분', 'decimal'], ['km', 'KM', 'decimal']] };
 const need = { kg: 'reps', body: 'reps', sec: 'sec', cardio: 'min' };
@@ -60,7 +61,7 @@ export function workout() {
       } }));
     const run = hold && hold.item === it && hold.i === i;
     return h('div', { class: `srow ${s.done ? 'done' : ''}`, role: 'row' }, h('span', { class: 'num' }, i + 1), inputs,
-      e.type === 'sec' && h('button', { class: `hold num ${run ? 'run' : ''}`, 'aria-label': run ? '시간 재기 멈추기' : `${i + 1}세트 시간 재기`, onclick: () => { if (run) hold = null; else { if (!num(s.sec)) return nudge(i); hold = { item: it, i, end: Date.now() + num(s.sec) * 1000 + 3000, sec: num(s.sec), go: false }; a.rest = null; } drawPanel(); } }, run ? '' : icon('play', 18)),
+      e.type === 'sec' && h('button', { class: `hold num ${run ? 'run' : ''}`, 'aria-label': run ? '시간 재기 멈추기' : `${i + 1}세트 시간 재기`, onclick: () => { if (run) { hold = null; busy(0); } else { if (!num(s.sec)) return nudge(i); hold = { item: it, i, end: Date.now() + num(s.sec) * 1000 + 3000, sec: num(s.sec), go: false }; busy(hold.end); a.rest = null; } drawPanel(); } }, run ? '' : icon('play', 18)),
       h('button', { class: 'chk', 'aria-label': `${i + 1}세트 완료`, 'aria-pressed': String(!!s.done), onclick: () => check(it, e, s, i) }, icon('check')));
   }
   function check(it, e, s, i) {
@@ -102,6 +103,6 @@ export function workout() {
       if (left <= hold.sec && !hold.go) { hold.go = true; beep('go'); }
       if (left <= 0) { const { item: it, i } = hold; hold = null; beep('end'); if (!it.sets[i].done) check(it, getEx(it.ex), it.sets[i], i); } else if (b) b.textContent = left > hold.sec ? `준비 ${Math.ceil(left - hold.sec)}` : Math.ceil(left); }
   };
-  tickers.add(tick); drawAll(); tick(Date.now());
-  return { full: true, onleave: () => { tickers.delete(tick); viewer().stop(); }, el: h('main', { class: 'screen workout' }, topbar(), dashes, stageBox, panel, rest.el) };
+  addEventListener('askfinish', finish); tickers.add(tick); drawAll(); tick(Date.now());
+  return { full: true, onleave: () => { removeEventListener('askfinish', finish); busy(0); tickers.delete(tick); viewer().stop(); }, el: h('main', { class: 'screen workout' }, topbar(), dashes, stageBox, panel, rest.el) };
 }

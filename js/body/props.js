@@ -1,7 +1,7 @@
 // 바벨, 벤치, 케이블 같은 기구. 손·발 위치를 따라 움직이는 것과 고정된 것이 있다.
 import { add, sub, mul, cross, len, norm, mid, mat, ortho, apply3, rotX, ident3, lerp3, DEG } from './math.js';
 
-const STEEL = [0.34, 0.35, 0.38], DARK = [0.04, 0.042, 0.048], FRAME = [0.1, 0.103, 0.115], PAD = [0.055, 0.057, 0.066], RUBBER = [0.03, 0.031, 0.036], CABLE = [0.26, 0.27, 0.29], WALL = [0.075, 0.078, 0.088], MAT = [0.075, 0.085, 0.115];
+const STEEL = [0.34, 0.35, 0.38], DARK = [0.04, 0.042, 0.048], FRAME = [0.1, 0.103, 0.115], PAD = [0.055, 0.057, 0.066], RUBBER = [0.03, 0.031, 0.036], CABLE = [0.26, 0.27, 0.29], WALL = [0.075, 0.078, 0.088], FOAM = [0.1, 0.17, 0.26], BAND = [0.12, 0.36, 0.42], MAT = [0.075, 0.085, 0.115];
 
 export const box = (c, s, col = FRAME, R = ident3(), gloss = 0.06) => ({ mesh: 'box', m: mat(R, c, s), col, gloss });
 export function rod(a, b, r, col = STEEL, gloss = 0.3) {
@@ -26,7 +26,22 @@ function dumbbell(c, ax, r = 0.062, half = 0.125) {
 }
 const AX = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
 
+// 고무 밴드: 점들을 잇는 납작한 줄 (얇은 줄 세 가닥을 나란히 놓아 띠처럼 보이게 한다)
+const strap = (pts, wide, r = 0.0065) => [-1, 0, 1].flatMap((k) => pts.slice(1).map((p, i) => rod(add(pts[i], mul(wide, k * 0.011)), add(p, mul(wide, k * 0.011)), r, BAND, 0.08)));
+
 const make = {
+  // 폼롤러: 몸이 움직인 거리의 절반만큼 같은 방향으로 굴러간다.
+  foam: (o, J) => { const z = o.z + (J.pelvis[2] - o.z0) / 2, w = (o.w || 0.6) / 2, x = o.x || 0; return [rod([x - w, 0.072, z], [x + w, 0.072, z], 0.072, FOAM, 0.05), rod([x - w - 0.002, 0.072, z], [x + w + 0.002, 0.072, z], 0.03, DARK, 0.05)]; },
+  // 두 손 사이의 밴드
+  band: (o, J) => strap([J.a.Gr, J.b.Gr], [0, 1, 0]),
+  // 두 손에서 한 발바닥으로 이어지는 밴드
+  bandFoot: (o, J) => { const F = J[o.side || 'l'], sole = add(F.An, add(mul(F.Rf[1], -0.085), mul(F.Rf[2], 0.07))), P = (x) => add(sole, mul(F.Rf[0], x)); return strap([J.a.Gr, P(0.05), P(-0.05), J.b.Gr], F.Rf[2]); },
+  // 두 무릎 위에 두른 고리 밴드
+  bandLoop: (o, J) => {
+    const at = (s) => lerp3(J[s].K, J[s].H, 0.2), A = at('l'), B = at('r'), ax = norm(add(J.l.th, J.r.th)), u = ortho(sub(A, B), ax), v = cross(ax, u), r = o.r || 0.078, pts = [];
+    for (const [c, from] of [[A, -90], [B, 90]]) for (let i = 0; i <= 8; i++) { const t = (from + i * 22.5) * DEG; pts.push(add(c, add(mul(u, Math.cos(t) * r), mul(v, Math.sin(t) * r)))); }
+    return strap([...pts, pts[0]], ax);
+  },
   bar: (o, J) => barbell(add(mid(J.a.Gr, J.b.Gr), o.off || [0, 0, 0]), norm(sub(J.a.Gr, J.b.Gr)), o),
   // 등에 지는 바벨: 가슴 좌표 기준
   backbar: (o, J) => barbell(add(J.chestMid, apply3(J.Rc, o.at || [0, 0.035, -0.115])), J.Rc[0], o),

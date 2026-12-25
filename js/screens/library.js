@@ -1,7 +1,7 @@
 import { h, icon, sheet, toast } from '../dom.js';
 import { S, allExercises, getEx, addItems, save, uid } from '../store.js';
 import { go, back, refresh } from '../app.js';
-import { GROUPS, MUSCLE_KO } from '../data/exercises.js';
+import { GROUPS, MUSCLE_KO, STRETCH_TOOLS } from '../data/exercises.js';
 import { pic, head, chips, lastText } from './common.js';
 import { stage } from './exercise.js';
 import { viewer } from '../body/stage.js';
@@ -10,14 +10,15 @@ import { draft } from './settings.js';
 const st = { group: '전체', q: '' };
 const norm = (s) => s.toLowerCase().replace(/\s/g, '');
 
-function list(groups, onpick, picked, state) {
+// tools가 있으면 부위 대신 도구(맨몸, 폼롤러, 밴드)로 나눈다.
+function list(groups, onpick, picked, state, tools) {
   const box = h('div', { class: 'xlist' }), bar = h('div', { class: 'sticky' });
   const draw = () => {
-    const q = norm(state.q), hit = allExercises().filter((e) => groups.includes(e.group) && (q || state.group === '전체' || e.group === state.group) && (!q || norm(e.name + e.equip + e.group).includes(q)));
+    const q = norm(state.q), hit = allExercises().filter((e) => groups.includes(e.group) && (q || state.group === '전체' || (tools ? e.equip : e.group) === state.group) && (!q || norm(e.name + e.equip + e.group).includes(q)));
     box.replaceChildren(...(hit.length ? hit.map((e) => { const n = picked?.indexOf(e.id) ?? -1; return h('button', { class: `xrow ${n >= 0 ? 'on' : ''}`, 'data-id': e.id, 'aria-pressed': picked ? String(n >= 0) : undefined, onclick: () => { onpick(e); if (picked) draw(); } }, pic(e), h('div', { class: 'grow' }, h('b', {}, e.name), h('span', { class: 'dim small' }, [e.group, e.equip, lastText(e)].filter(Boolean).join(' · '))), picked ? h('i', { class: 'pickmark num' }, n >= 0 ? n + 1 : icon('plus', 18)) : icon('right', 18)); }) : [h('p', { class: 'empty dim' }, `"${state.q}"에 맞는 운동이 없습니다. 아래에서 직접 추가할 수 있어요.`)]));
     bar.querySelector('.chips')?.replaceWith(mkChips());
   };
-  const mkChips = () => chips(['전체', ...groups], state.q ? '전체' : state.group, (g) => { state.group = g; state.q = ''; bar.querySelector('input').value = ''; draw(); window.scrollTo(0, 0); });
+  const mkChips = () => chips(['전체', ...(tools || groups)], state.q ? '전체' : state.group, (g) => { state.group = g; state.q = ''; bar.querySelector('input').value = ''; draw(); window.scrollTo(0, 0); });
   bar.append(h('label', { class: 'search' }, icon('search', 20), h('input', { type: 'search', placeholder: '운동 이름 검색', value: state.q, autocomplete: 'off', oninput: (e) => { state.q = e.target.value; draw(); } })), mkChips());
   draw();
   return [bar, box, h('button', { class: 'btn', onclick: () => custom(draw) }, icon('plus', 20), '목록에 없는 운동 직접 추가')];
@@ -38,7 +39,7 @@ export function pick(to) {
     requestAnimationFrame(() => { const row = page.querySelector(`[data-id="${id}"]`), hide = row && row.getBoundingClientRect().bottom - peek.getBoundingClientRect().top + 8; if (hide > 0) window.scrollBy({ top: hide, behavior: 'smooth' }); });
   };
   const on = (e) => { const i = sel.indexOf(e.id); if (i >= 0) sel.splice(i, 1); else sel.push(e.id); show(sel.at(-1)); btn.disabled = !sel.length; btn.textContent = sel.length ? `${sel.length}개 추가` : '운동을 골라 주세요'; };
-  const page = h('main', { class: 'screen has-foot' }, head(isStretch ? '동작 고르기' : '운동 고르기'), list(isStretch ? ['스트레칭'] : [...LIFT, '스트레칭'], on, sel, own), h('footer', { class: 'foot' }, peek, btn));
+  const page = h('main', { class: 'screen has-foot' }, head(isStretch ? '동작 고르기' : '운동 고르기'), list(isStretch ? ['스트레칭'] : [...LIFT, '스트레칭'], on, sel, own, isStretch && STRETCH_TOOLS), h('footer', { class: 'foot' }, peek, btn));
   return { full: true, onleave: () => viewer().stop(), el: page };
 }
 function custom(done) {

@@ -86,3 +86,13 @@ export function setLabel(ex, s) {
   if (ex.type === 'cardio') return `${num(s.min)}분${num(s.km) ? ` ${num(s.km)}km` : ''}`;
   return num(s.kg) ? `${kg(num(s.kg))}×${num(s.reps)}` : `${num(s.reps)}회`;
 }
+
+// 다음에 할 세트가 있는 종목. 지금 보고 있는 종목부터 찾는다.
+export const pending = (a) => [...a.items.slice(a.idx), ...a.items.slice(0, a.idx)].find((i) => i.sets.some((s) => !s.done));
+export const lastSetAt = (a) => Math.max(0, ...a.items.flatMap((i) => i.sets.map((s) => s.at || 0)));
+// 다시 부를 시각. base = 마지막 조작이나 휴식이 끝난 때, n = 이미 부른 횟수(세 번까지), min = 기다릴 분(0이면 끔)
+export function callAt(a, getEx, base, n, min) {
+  if (!min || n >= 3 || !a || a.editId || a.rest || !a.items.some((i) => i.sets.some((s) => s.done))) return null;
+  const next = pending(a); if (next && getEx(next.ex).type === 'cardio') return null; // 유산소는 하는 동안 폰을 안 만진다
+  return base + (n + 1) * min * 60000;
+}
