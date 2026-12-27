@@ -15,6 +15,10 @@ export const blank = (s) => s.done && !num(s.reps) && !num(s.sec) && !num(s.min)
 // 횟수로 적는 종목이라도 초만 적은 기록(따라 한 스트레칭)은 초로 다룬다.
 export const typeOf = (ex, sets) => (sets.some((s) => s.sec !== undefined) && !sets.some((s) => num(s.reps)) ? 'sec' : ex.type);
 
+// 루틴에서 운동마다 정해 두는 목표 { n: 세트 수, v: 횟수·초·분 }. [세트의 칸, 이름, 단위, 처음 값, 가장 적게, 가장 많게, 한 번에]
+export const AIM = { kg: ['reps', '횟수', '회', 10, 1, 100, 1], body: ['reps', '횟수', '회', 10, 1, 100, 1], sec: ['sec', '시간', '초', 30, 5, 600, 5], cardio: ['min', '시간', '분', 20, 5, 180, 5] };
+export const aimText = (ex, g) => (!g ? '' : ex.type === 'cardio' ? `${g.v}분` : `${g.n}세트 × ${g.v}${AIM[ex.type][2]}`);
+
 export function bestOf(sets) {
   let kg = 0, rm = 0, reps = 0, sec = 0, km = 0;
   for (const s of sets) { kg = Math.max(kg, num(s.kg)); rm = Math.max(rm, e1rm(num(s.kg), num(s.reps))); reps = Math.max(reps, num(s.reps)); sec = Math.max(sec, num(s.sec)); km = Math.max(km, num(s.km)); }

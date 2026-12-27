@@ -60,7 +60,7 @@ export function workout() {
     const r = nextLoad(e, prev, a.start); if (!r || it.sets.some((s) => s.done && num(s.kg) >= r.from)) return null; // 가벼운 준비 세트를 끝낸 것은 괜찮다
     const did = prev.sets.filter((s) => num(s.kg) === r.from).map((s) => num(s.reps)), mine = () => it.sets.filter((s) => !s.done && num(s.kg) === r.from && (r.kind !== 'reps' || (did.includes(num(s.reps)) && num(s.reps) < r.to))); if (!mine().length) return null; // 이미 다른 무게나 지난번과 다른 횟수를 적었으면 권하지 않는다
     if (r.kind === 'back') return box(`오랜만입니다. ${kg(r.from)}kg보다 가볍게 시작해 몸을 확인하세요.`);
-    if (r.kind === 'keep') return box(`지난번 ${kg(r.from)}kg에서 횟수가 줄었습니다. 같은 무게로 모두 ${r.reps}회를 채워 보세요.`);
+    if (r.kind === 'keep') return !it.sets.some((s) => num(s.reps) === r.reps) ? null : box(`지난번 ${kg(r.from)}kg에서 횟수가 줄었습니다. 같은 무게로 모두 ${r.reps}회를 채워 보세요.`); // 루틴에 다른 횟수를 정해 두었으면 권하지 않는다
     const k = r.kind === 'up' ? 'kg' : 'reps', from = r.kind === 'up' ? r.from : r.reps;
     return box(k === 'kg' ? `지난번 ${kg(r.from)}kg ${r.reps}회를 모두 채웠습니다. 오늘은 ${kg(r.to)}kg 어떠세요?` : `지난번 ${r.reps}회를 모두 채웠습니다. 같은 무게로 ${r.to}회 어떠세요?`, k === 'kg' ? `${kg(r.to)}kg으로` : `${r.to}회로`, () => { const l = mine(); for (const s of l) { s.was = s[k]; s[k] = r.to; } if (l.length) it.up = { k, from, to: r.to }; }); // 추천이 뜬 뒤에 고친 세트는 건드리지 않게 누를 때 다시 고른다
   }

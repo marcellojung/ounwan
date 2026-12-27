@@ -1,6 +1,6 @@
 // 모든 데이터는 이 폰 안(IndexedDB)에만 저장한다.
 import { EXERCISES, LIFT_ROUTINES, STRETCH_ROUTINES } from './data/exercises.js';
-import { autoTitle, num, doneSets, blank, lastSetAt, fmtFull, merge, changes, same } from './calc.js';
+import { autoTitle, num, doneSets, blank, lastSetAt, fmtFull, merge, changes, same, typeOf, AIM } from './calc.js';
 import { isNative, native, syncWorkout } from './native.js';
 
 const fresh = () => ({ v: 1, settings: { bodyKg: 70, rest: 60, sound: true, awake: true, lock: true, call: 2, voice: false, voiceId: '', voiceRate: 1, voicePitch: 1, gap: 5, quick: 30, goal: 3, checks: ['workout', 'stretch', 'weight'], lastBackup: 0, backupLater: 0, suggest: true }, routines: structuredClone(LIFT_ROUTINES), stretches: structuredClone(STRETCH_ROUTINES), workouts: [], custom: [], videos: {}, notes: {}, basics: {}, days: {}, habits: [], foods: [], plan: null, given: STRETCH_ROUTINES.map((r) => r.id) });
@@ -134,9 +134,9 @@ export function backupText() {
   return JSON.stringify({ app: 'ounwan', exported: new Date().toISOString(), data }, null, 1);
 }
 // 앱이 읽다가 멈출 만한 곳을 찾아 이름을 돌려준다.
-const obj = (o) => !!o && typeof o === 'object' && !Array.isArray(o), str = (s) => typeof s === 'string', list = (l, ok) => Array.isArray(l) && l.every((x) => ok(x)), each = (o, ok) => obj(o) && Object.values(o).every(ok), routine = (r) => obj(r) && list(r.items, str);
+const obj = (o) => !!o && typeof o === 'object' && !Array.isArray(o), str = (s) => typeof s === 'string', list = (l, ok) => Array.isArray(l) && l.every((x) => ok(x)), each = (o, ok) => obj(o) && Object.values(o).every(ok), routine = (r) => obj(r) && list(r.items, str) && (r.goals === undefined || each(r.goals, (g) => obj(g) && Number.isInteger(g.n) && g.n > 0 && g.n <= 50 && Number.isFinite(g.v)));
 const PARTS = { routines: ['루틴', (v) => list(v, routine)], stretches: ['스트레칭 루틴', (v) => list(v, routine)], given: ['스트레칭 루틴', (v) => list(v, str)], quick: ['빠른 스트레칭', routine], custom: ['직접 추가한 운동', (v) => list(v, (e) => str(e?.id) && str(e.name) && LISTS.every((k) => e[k] === undefined || list(e[k], str)))],
-  days: ['매일 체크', (v) => each(v, obj)], habits: ['습관', (v) => list(v, obj)], plan: ['계획', (v) => v === null || (obj(v) && list(v.days, Number.isFinite))], settings: ['설정', (v) => obj(v) && (v.checks === undefined || list(v.checks, str))], videos: ['저장한 영상', obj], notes: ['메모', obj], basics: ['기본기', obj] };
+  days: ['매일 체크', (v) => each(v, obj)], habits: ['습관', (v) => list(v, obj)], plan: ['계획', (v) => v === null || (obj(v) && list(v.days, Number.isFinite) && (v.own === undefined || each(v.own, str)))], settings: ['설정', (v) => obj(v) && (v.checks === undefined || list(v.checks, str))], videos: ['저장한 영상', obj], notes: ['메모', obj], basics: ['기본기', obj] };
 function broken(d) {
   const n = d.workouts.findIndex((w) => !Number.isFinite(w?.start) || !Number.isFinite(w.end) || !list(w.items, (i) => str(i?.ex) && list(i.sets, obj)));
   if (n >= 0) return `${Number.isFinite(d.workouts[n]?.start) ? fmtFull(d.workouts[n].start) : `${n + 1}번째`} 운동 기록`;
@@ -162,17 +162,19 @@ export async function wipe() { if (!(await replace(() => Object.assign(S, fresh(
 
 // ── 운동 진행
 const emptySet = (ex) => (ex.type === 'sec' ? { sec: ex.group === '스트레칭' ? 30 : null } : ex.type === 'cardio' ? { min: null, km: null } : { kg: null, reps: null });
+// 루틴에 정해 둔 세트 수와 횟수(초·분)로 맞춘다. 무게는 지난번 것을 두고, 세트가 모자라면 마지막 세트의 무게를 잇는다.
+const aim = (ex, sets, g) => { if (!g) return sets; const l = typeOf(ex, sets) === ex.type ? sets : [emptySet(ex)]; return Array.from({ length: g.n }, (_, i) => ({ ...(l[i] || l.at(-1)), [AIM[ex.type][0]]: g.v })); };
 // 지난번에 한 무게·횟수를 그대로 채워 둔다. nth = 같은 종목 가운데 몇 번째인지. 지난번에도 여러 번 했으면 차례끼리 잇고, 모자라면 마지막 것을 쓴다.
-// before = 이 운동을 시작한 때. 옛 기록을 고칠 때 그 뒤에 한 것으로 채우지 않는다.
-export function newItem(exId, source, nth = 0, before = Infinity) {
+// before = 이 운동을 시작한 때. 옛 기록을 고칠 때 그 뒤에 한 것으로 채우지 않는다. goal = 루틴에 정해 둔 목표.
+export function newItem(exId, source, nth = 0, before = Infinity, goal) {
   const did = (w) => w.items.filter((i) => i.ex === exId && doneSets(i).length), past = did(S.workouts.find((w) => w.start < before && did(w).length) || { items: [] }), it = past[nth] || past.at(-1);
   const ex = getEx(exId), prev = source || (it && doneSets(it));
   const n = ex.type === 'cardio' ? 1 : ex.type === 'sec' ? (ex.sides === 2 ? 2 : 3) : 4;
   const sets = prev?.length ? prev.map(({ kg, reps, sec, min, km }) => JSON.parse(JSON.stringify({ kg, reps, sec, min, km }))) : Array.from({ length: n }, () => emptySet(ex));
-  return { ex: exId, sets: sets.map((s) => ({ ...s, done: false })) };
+  return { ex: exId, sets: aim(ex, sets, goal).map((s) => ({ ...s, done: false })) };
 }
-export function startWorkout({ title = '', items = [], source } = {}) {
-  S.active = { id: uid(), kind: 'lift', title, start: Date.now(), idx: 0, rest: null, items: items.map((id, k) => newItem(id, source && doneSets(source.items[k]), items.slice(0, k).filter((x) => x === id).length)) };
+export function startWorkout({ title = '', items = [], source, goals } = {}) {
+  S.active = { id: uid(), kind: 'lift', title, start: Date.now(), idx: 0, rest: null, items: items.map((id, k) => newItem(id, source && doneSets(source.items[k]), items.slice(0, k).filter((x) => x === id).length, undefined, goals?.[id])) };
   saveActive();
 }
 export function editWorkout(w) { S.active = { ...structuredClone(w), idx: 0, rest: null, editId: w.id }; saveActive(); }

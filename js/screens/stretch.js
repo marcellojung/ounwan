@@ -44,7 +44,7 @@ const times = (sec, setSec, on) => [
   h('div', { class: 'set' }, h('div', { class: 'grow' }, h('b', {}, '인터벌'), h('p', { class: 'dim small' }, '동작 사이에 쉬는 시간. 모든 루틴에 적용됩니다.')), stepper('인터벌', gap(), 3, 60, (v) => { S.settings.gap = v; save(); on(); }))];
 
 export function stretch() {
-  return h('main', { class: 'screen' }, h('header', { class: 'home-top' }, h('h1', {}, '스트레칭'), h('button', { class: 'text-btn', onclick: () => go('routine/new-stretch') }, '루틴 만들기')),
+  return h('main', { class: 'screen' }, h('header', { class: 'home-top st' }, h('h1', {}, '스트레칭'), h('button', { class: 'btn soft', onclick: () => go('routine/new-stretch') }, icon('plus', 20), '루틴 만들기')),
     rest(), quick(), h('div', { class: 'sec-head' }, h('h2', {}, '루틴')),
     h('div', { class: 'cards' }, S.stretches.map((r) => { const last = S.workouts.find((w) => w.kind === 'stretch' && w.title === r.name); return h('article', { class: 'card routine st' },
       h('button', { class: 'card-main', onclick: () => detail(r) }, h('div', { class: 'row' }, h('h3', {}, r.name), h('span', { class: 'dim small' }, `${span(r)}${last ? ' · ' + ago(last.start) : ''}`)), h('div', { class: 'pics' }, r.items.slice(0, 5).map((i) => pic(getEx(i), 's')), r.items.length > 5 && h('span', { class: 'dim num' }, `+${r.items.length - 5}`))),

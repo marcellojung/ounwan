@@ -18,7 +18,7 @@ export function todayPlan(begin) {
   const why = p.swapped ? '원래 차례인 부위가 아직 회복 중이라 순서를 바꿨습니다.' : p.ready < 0.6 ? '쓸 부위가 아직 덜 회복됐습니다. 무게를 낮추거나 하루 더 쉬세요.' : !p.isDay ? `하고 싶다면 다음 차례는 ${s.name}입니다.` : `쓸 부위가 ${Math.round(p.ready * 100)}% 회복됐습니다.`;
   if (p.did) return h('section', { class: 'card plancard' }, head, h('p', { class: 'dim' }, `수고했어요. 다음 차례는 ${s.name}입니다.`));
   return h('section', { class: 'card plancard' }, head, h('div', { class: 'routine' }, h('div', { class: 'card-main' }, h('h3', {}, s.name), h('div', { class: 'pics' }, s.items.slice(0, 5).map((i) => pic(getEx(i), 's')), s.items.length > 5 && h('span', { class: 'dim num' }, `+${s.items.length - 5}`)))), h('p', { class: 'dim small' }, why),
-    !S.active && !p.did && h('button', { class: `btn ${p.isDay ? 'primary' : ''} big`, onclick: () => begin({ items: s.items }) }, icon('play'), `${s.name} 시작`));
+    !S.active && !p.did && h('button', { class: `btn ${p.isDay ? 'primary' : ''} big`, onclick: () => begin({ items: s.items, goals: s.goals }) }, icon('play'), `${s.name} 시작`));
 }
 
 // ── 오늘 체크. 켜 둔 채 자정을 넘길 수 있으니 적을 날은 누를 때 정한다.

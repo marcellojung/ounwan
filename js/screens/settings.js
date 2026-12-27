@@ -1,8 +1,8 @@
 import { h, icon, iconBtn, toast, confirmSheet, sheet, fill, keepFocus } from '../dom.js';
-import { S, save, flush, getEx, uid, backupText, parseBackup, restore, wipe } from '../store.js';
+import { S, save, flush, getEx, uid, backupText, parseBackup, restore, wipe, newItem } from '../store.js';
 import { go, back, refresh } from '../app.js';
-import { fmtFull, num, blank } from '../calc.js';
-import { head, pic, seg } from './common.js';
+import { fmtFull, num, blank, AIM, aimText } from '../calc.js';
+import { head, pic, seg, stepper } from './common.js';
 import { isNative, native, syncWorkout } from '../native.js';
 import { canShowOnLock } from '../nowplaying.js';
 import { version, checkNow } from '../update.js';
@@ -65,13 +65,23 @@ export const draft = { key: null, r: null };
 try { Object.assign(draft, JSON.parse(sessionStorage.getItem(DRAFT))); } catch { /* 읽을 수 없으면 새로 만든다 */ }
 const keep = () => { try { if (draft.key) sessionStorage.setItem(DRAFT, JSON.stringify(draft)); else sessionStorage.removeItem(DRAFT); } catch { /* 적을 자리가 없으면 남기지 않는다 */ } };
 addEventListener('pagehide', keep); document.addEventListener('visibilitychange', () => document.hidden && keep());
+// 이 루틴에서 할 세트 수와 횟수(초·분). 정하지 않으면 지난번에 한 대로 채운다.
+function aimSheet(r, e, draw) {
+  const [k, label, unit, first, lo, hi, by] = AIM[e.type], was = r.goals?.[e.id], last = newItem(e.id).sets, g = was ? { ...was } : { n: e.type === 'cardio' ? 1 : Math.min(20, last.length), v: Math.min(hi, Math.max(lo, num(last.at(-1)[k]) || first)) };
+  const line = (name, ctl) => h('div', { class: 'set' }, h('b', { class: 'grow' }, name), ctl);
+  sheet(e.name, (close) => { const put = (x) => { r.goals = { ...r.goals }; if (x) r.goals[e.id] = x; else delete r.goals[e.id]; close(); draw(); };
+    return [e.type !== 'cardio' && line('세트', stepper('세트', g.n, 1, 20, (v) => { g.n = v; }, 1, '세트')), line(label, stepper(label, g.v, lo, hi, (v) => { g.v = v; }, by, unit)),
+      e.type === 'kg' && h('p', { class: 'dim small' }, '무게는 지난번에 든 무게로 채워 둡니다.'), h('button', { class: 'btn primary big', onclick: () => put(g) }, '정하기'), was && h('button', { class: 'text-btn', onclick: () => put(null) }, '지난번에 한 대로 하기')]; });
+}
 export function routineEdit(id) {
   const isNew = id.startsWith('new'), st = id === 'new-stretch' || S.stretches.some((r) => r.id === id), pool = st ? 'stretches' : 'routines';
   if (draft.key !== id) { const src = S[pool].find((r) => r.id === id); if (!isNew && !src) { back(); return null; } draft.key = id; draft.r = isNew ? { id: uid(), name: '', items: [], ...(st ? { sec: 30 } : {}) } : structuredClone(src); }
   const r = draft.r, box = h('ul', { class: 'plain' }), done = () => { draft.key = null; back(st ? 'stretch' : 'home'); };
-  const draw = () => box.replaceChildren(...r.items.map((i, n) => h('li', { class: 'xrow' }, pic(getEx(i), 's'), h('b', { class: 'grow' }, getEx(i).name), iconBtn('up', '위로', () => { if (n) { r.items.splice(n - 1, 0, r.items.splice(n, 1)[0]); draw(); } }, n ? '' : 'off'), iconBtn('x', `${getEx(i).name} 빼기`, () => { r.items.splice(n, 1); draw(); }))));
+  const goal = (e) => h('button', { class: `aim num ${r.goals?.[e.id] ? 'on' : ''}`, 'aria-label': `${e.name} ${e.type === 'cardio' ? '시간' : '세트와 횟수'} 정하기`, onclick: () => aimSheet(r, e, draw) }, aimText(e, r.goals?.[e.id]) || (e.type === 'cardio' ? '시간 정하기' : e.type === 'sec' ? '세트·시간 정하기' : '세트·횟수 정하기'));
+  const guide = () => h('li', { class: 'dim' }, st ? '할 동작을 순서대로 넣어 주세요.' : '할 운동을 순서대로 넣고, 운동마다 세트와 횟수를 정하세요. 만든 루틴은 홈에서 바로 시작하고, 내 계획에서 요일마다 넣을 수 있습니다.');
+  const draw = () => box.replaceChildren(...(r.items.length ? r.items.map((i, n) => h('li', { class: 'xrow' }, pic(getEx(i), 's'), h('div', { class: 'grow' }, h('b', {}, getEx(i).name), !st && goal(getEx(i))), iconBtn('up', '위로', () => { if (n) { r.items.splice(n - 1, 0, r.items.splice(n, 1)[0]); draw(); } }, n ? '' : 'off'), iconBtn('x', `${getEx(i).name} 빼기`, () => { r.items.splice(n, 1); draw(); }))) : [guide()]));
   draw();
   return { full: true, el: h('main', { class: 'screen has-foot' }, h('header', { class: 'top' }, iconBtn('left', '뒤로', done), h('div', { class: 'top-t' }, h('h1', {}, isNew ? '루틴 만들기' : '루틴 수정')), !isNew ? iconBtn('trash', '루틴 삭제', () => confirmSheet('이 루틴을 지울까요?', '지난 운동 기록은 그대로 남습니다.', '지우기', () => { S[pool] = S[pool].filter((x) => x.id !== id); flush(); done(); }, { danger: true })) : h('span', { class: 'icon-btn' })),
     h('label', { class: 'field' }, '루틴 이름', h('input', { type: 'text', value: r.name, placeholder: st ? '예: 아침 스트레칭' : '예: 가슴 · 삼두', oninput: (e) => { r.name = e.target.value; } })), box, h('button', { class: 'btn', onclick: () => go(st ? 'pick/stretch' : 'pick/routine') }, icon('plus', 20), st ? '동작 추가' : '운동 추가'),
-    h('footer', { class: 'foot' }, h('button', { class: 'btn primary big', onclick: () => { r.name = r.name.trim(); if (!r.name) return toast('루틴 이름을 적어 주세요.'); if (!r.items.length) return toast('운동을 하나 이상 넣어 주세요.'); const at = S[pool].findIndex((x) => x.id === r.id); if (at >= 0) S[pool][at] = r; else S[pool].push(r); flush(); done(); } }, '저장'))) };
+    h('footer', { class: 'foot' }, h('button', { class: 'btn primary big', onclick: () => { r.name = r.name.trim(); if (!r.name) return toast('루틴 이름을 적어 주세요.'); if (!r.items.length) return toast('운동을 하나 이상 넣어 주세요.'); const at = S[pool].findIndex((x) => x.id === r.id); if (r.goals) r.goals = Object.fromEntries(Object.entries(r.goals).filter(([i]) => r.items.includes(i))); if (at >= 0) S[pool][at] = r; else S[pool].unshift(r); flush(); done(); if (isNew) toast('루틴을 만들었습니다.'); } }, '저장'))) };
 }

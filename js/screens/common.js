@@ -25,9 +25,9 @@ export const lastText = (ex) => {
   if (type === 'sec') return `최근 ${p.sec}초`; if (type === 'cardio') return `최근 ${num(p.sets[0].min)}분`;
   return p.kg ? `최근 ${kg(p.kg)}kg` : `최근 ${p.reps}회`;
 };
-// 시간 조절: − 30초 +
-export function stepper(label, val, lo, hi, on, by = 5) {
-  const out = h('b', { class: 'num', 'aria-live': 'polite' }), set = (v) => { val = Math.min(hi, Math.max(lo, v)); out.textContent = `${val}초`; less.disabled = val <= lo; more.disabled = val >= hi; };
+// 시간이나 횟수 조절: − 30초 +
+export function stepper(label, val, lo, hi, on, by = 5, unit = '초') {
+  const out = h('b', { class: 'num', 'aria-live': 'polite' }), set = (v) => { val = Math.min(hi, Math.max(lo, v)); out.textContent = `${val}${unit}`; less.disabled = val <= lo; more.disabled = val >= hi; };
   const press = (d) => { set(d > 0 ? Math.floor(val / by) * by + by : Math.ceil(val / by) * by - by); on(val); };
   const less = h('button', { 'aria-label': `${label} 줄이기`, onclick: () => press(-1) }, icon('minus', 22)), more = h('button', { 'aria-label': `${label} 늘리기`, onclick: () => press(1) }, icon('plus', 22));
   set(val); return h('div', { class: 'tstep', role: 'group', 'aria-label': label }, less, out, more);

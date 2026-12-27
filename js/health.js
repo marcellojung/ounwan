@@ -38,14 +38,14 @@ export function weekPlan(plan, routines, workouts, getEx, now = Date.now()) {
   if (!plan?.days?.length) return null;
   const w0 = startOfWeek(now), days = [...plan.days].sort((a, b) => a - b), week = workouts.filter((w) => w.start >= w0 && w.kind !== 'stretch'), used = new Set();
   const list = SPLIT[days.length].map((k, i) => {
-    const d = DAYS_OF[k], r = d.routine ? [...routines, ...LIFT_ROUTINES].find((x) => x.id === d.routine && x.items.length) : null, items = r?.items || d.items; if (!items?.length) return null; // 기본 루틴을 지웠거나 비웠으면 처음 구성을 쓴다
+    const d = DAYS_OF[k], own = routines.find((x) => x.id === plan.own?.[days[i]] && x.items.length), r = own || (d.routine ? [...routines, ...LIFT_ROUTINES].find((x) => x.id === d.routine && x.items.length) : null), items = r?.items || d.items; if (!items?.length) return null; // 기본 루틴을 지웠거나 비웠으면 처음 구성을 쓴다
     const did = [...week].reverse().find((w) => !used.has(w.id) && matches(w, items)); if (did) used.add(did.id);
-    return { key: k, name: r?.name || d.name, items, day: days[i], did: did?.start || 0 };
+    return { key: k, name: r?.name || d.name, items, goals: r?.goals, own: own?.id, day: days[i], did: did?.start || 0 };
   }).filter(Boolean);
   const today = weekday(now), left = list.filter((s) => !s.did), rec = recovery(workouts, getEx, now), did = week.some((w) => startOfDay(w.start) === startOfDay(now));
   const fresh = (s) => { const n = setsBy(s.items.map((ex) => ({ ex, sets: [{ done: true }] })), getEx), all = Object.values(n).reduce((a, b) => a + b, 0) || 1; return Object.entries(n).reduce((a, [m, v]) => a + v * (rec[m]?.ready ?? 1), 0) / all; };
-  // 밀린 날이 있으면 먼저 하되, 아직 지친 부위면 더 회복된 날로 바꿔 권한다
-  let next = left[0] || null, swapped = false; if (next && fresh(next) < 0.6) { const b = left.reduce((x, y) => (fresh(y) > fresh(x) + 0.15 ? y : x)); swapped = b !== next; next = b; }
+  // 오늘 요일에 직접 고른 루틴이 있으면 그것을 권한다. 아니면 밀린 날을 먼저 하되, 아직 지친 부위면 더 회복된 날로 바꿔 권한다
+  const mine = left.find((s) => s.own && s.day === today); let next = mine || left[0] || null, swapped = false; if (next && !mine && fresh(next) < 0.6) { const b = left.reduce((x, y) => (fresh(y) > fresh(x) + 0.15 ? y : x)); swapped = b !== next; next = b; }
   return { list, next, swapped, ready: next ? fresh(next) : 1, isDay: days.includes(today), did, today };
 }
 

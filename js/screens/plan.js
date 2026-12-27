@@ -1,5 +1,6 @@
 // 내 계획(목표 → 주간 운동·칼로리)과 근육 회복
-import { h, fill, icon, toast } from '../dom.js';
+import { h, fill, icon, toast, sheet } from '../dom.js';
+import { go } from '../app.js';
 import { S, getEx, save } from '../store.js';
 import { num, fmtDay, DAY } from '../calc.js';
 import { GOALS, ACTIVITY, PICK_DAYS, nutrition, weekPlan, recovery } from '../health.js';
@@ -17,10 +18,15 @@ export function plan() {
   const keep = (draw) => { S.plan = { ...p, days: chosen ? p.days : [] }; if (chosen && ask) ask.remove(); save(); draw?.(); drawFood(); };
   const field = (k, label, unit, get, set, lo, hi) => h('label', { class: 'field' }, label, h('span', { class: 'unit wide' }, h('input', { class: 'num', inputmode: 'decimal', value: get() || '', placeholder: '–', 'aria-label': `${label} (${unit})`, onchange: (e) => { const v = num(e.target.value), bad = v && (v < lo || v > hi); if (bad) toast(`${lo}에서 ${hi} 사이로 적어 주세요.`); else set(v); e.target.value = get() || ''; if (!bad) keep(); } }), unit));
   const drawGoal = () => goal.replaceChildren(seg(GOALS, p.goal, (v) => { p.goal = v; keep(drawGoal); })), drawSex = () => sex.replaceChildren(seg([['m', '남성'], ['f', '여성']], p.sex, (v) => { p.sex = v; keep(drawSex); }));
+  // 요일마다 할 루틴 고르기. 고르지 않은 요일은 앱이 정한다.
+  const pickDay = (s) => sheet(`${WD[s.day]}요일에 할 루틴`, (close) => {
+    const one = (id, name, about) => { const on = (s.own || '') === id; return h('button', { 'aria-pressed': String(on), onclick: () => { p.own = { ...p.own }; if (id) p.own[s.day] = id; else delete p.own[s.day]; chosen = true; close(); keep(drawDays); } }, h('span', { class: 'grow' }, h('b', {}, name), h('span', { class: 'dim small' }, about)), on && icon('check')); };
+    return h('div', { class: 'menu picks' }, S.routines.filter((r) => r.items.length).map((r) => one(r.id, r.name, `${r.items.length}종목`)), one('', '앱에 맡기기', '운동하는 날 수에 맞춰 부위를 나눕니다.'), h('button', { onclick: () => { close(); go('routine/new'); } }, icon('plus'), '새 루틴 만들기'));
+  });
   function drawDays() {
     days.replaceChildren(...WD.map((d, i) => h('button', { class: p.days.includes(i) ? 'on' : '', 'aria-pressed': String(p.days.includes(i)), onclick: () => { p.days = p.days.includes(i) ? p.days.filter((x) => x !== i) : [...p.days, i].sort(); chosen = true; keep(drawDays); } }, d)));
     const w = weekPlan(p, S.routines, S.workouts, getEx);
-    fill(out, h('h2', {}, w ? `주 ${w.list.length}일 계획` : '주간 계획'), w ? h('div', { class: 'cards' }, w.list.map((s) => h('article', { class: `card routine ${s.did ? 'didit' : ''}` }, h('b', { class: 'wd' }, WD[s.day]), h('div', { class: 'card-main' }, h('h3', {}, s.name), h('div', { class: 'pics' }, s.items.slice(0, 4).map((i) => pic(getEx(i), 's')), s.items.length > 4 && h('span', { class: 'dim num' }, `+${s.items.length - 4}`))), s.did ? h('span', { class: 'green', 'aria-label': '이번 주에 했음' }, icon('check')) : h('button', { class: 'btn soft', 'aria-label': `${s.name} 시작`, onclick: () => begin({ items: s.items }) }, '시작')))) : h('p', { class: 'dim' }, '운동할 요일을 하나 이상 골라 주세요.'),
+    fill(out, h('h2', {}, w ? `주 ${w.list.length}일 계획` : '주간 계획'), w ? h('div', { class: 'cards' }, w.list.map((s) => h('article', { class: `card routine ${s.did ? 'didit' : ''}` }, h('b', { class: 'wd' }, WD[s.day]), h('div', { class: 'card-main' }, h('button', { class: 'dayname', 'aria-label': `${WD[s.day]}요일 루틴 바꾸기`, onclick: () => pickDay(s) }, h('h3', {}, s.name), h('span', { class: 'hot small' }, '바꾸기')), h('div', { class: 'pics' }, s.items.slice(0, 4).map((i) => pic(getEx(i), 's')), s.items.length > 4 && h('span', { class: 'dim num' }, `+${s.items.length - 4}`))), s.did ? h('span', { class: 'green', 'aria-label': '이번 주에 했음' }, icon('check')) : h('button', { class: 'btn soft', 'aria-label': `${s.name} 시작`, onclick: () => begin({ items: s.items, goals: s.goals }) }, '시작')))) : h('p', { class: 'dim' }, '운동할 요일을 하나 이상 골라 주세요.'),
       w && h('p', { class: 'dim small' }, '요일을 놓쳐도 괜찮습니다. 홈에서는 아직 안 한 것 중 가장 잘 회복된 차례를 권합니다.'));
   }
   function drawFood() {
