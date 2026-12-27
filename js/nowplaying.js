@@ -18,6 +18,7 @@ export function resumeLock() { if (cur && el?.paused) el.play().catch(() => {});
 
 // 휴식 중에는 막대의 남은 시간이 곧 남은 휴식 시간이고, 아닐 때는 지난 시간이 운동 시간이다. (사파리는 무한대 길이를 받지 않는다)
 export function position(state, now = Date.now()) {
+  if (state.held) return { duration: state.held.len, position: Math.min(state.held.len, Math.max(0, state.held.len - state.held.left)), playbackRate: 1 }; // 멈춰 둔 스트레칭
   if (state.end > now) { const duration = (state.end - state.from) / 1000; return { duration, position: Math.min(duration, Math.max(0, duration - (state.end - now) / 1000)), playbackRate: 1 }; }
   const gone = Math.max(0, (now - state.start) / 1000), span = 3 * 3600;
   return { duration: span * (Math.floor(gone / span) + 1), position: gone, playbackRate: 1 };
@@ -37,5 +38,6 @@ export function showOnLock(state) {
   const left = state.end ? state.end - Date.now() : 0, resting = left > 0;
   const img = state.ex && art.get(state.ex, () => { if (cur?.ex === state.ex) showOnLock(cur); });
   ms.metadata = new MediaMetadata({ title: resting && state.timer === '휴식' ? `휴식 중 · 다음 ${state.name}` : state.name, artist: state.detail, album: state.total ? `오운완 ${state.done}/${state.total} 완료` : '오운완', artwork: [img ? { src: img, sizes: '512x512', type: 'image/jpeg' } : { src: new URL('icons/icon-512.png', document.baseURI).href, sizes: '512x512', type: 'image/png' }] });
+  ms.playbackState = state.held || el.paused ? 'paused' : 'playing';
   try { ms.setPositionState(position(state)); } catch { /* 막대 없이 글자만 보인다 */ }
 }

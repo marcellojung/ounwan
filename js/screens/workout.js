@@ -1,8 +1,8 @@
-import { h, icon, iconBtn, sheet, toast, confirmSheet, css } from '../dom.js';
-import { S, getEx, saveActive, save, finishWorkout, endTime, newItem } from '../store.js';
+import { h, fill, icon, iconBtn, keepFocus, sheet, toast, confirmSheet, css } from '../dom.js';
+import { S, getEx, saveActive, save, finishWorkout, record, newItem } from '../store.js';
 import { go, swap, back, tickers } from '../app.js';
 import { viewer } from '../body/stage.js';
-import { historyOf, num, kg, clock, setLabel, ago, doneSets, totals, autoTitle } from '../calc.js';
+import { historyOf, num, kg, clock, setLabel, ago, doneSets, blank, typeOf, totals, autoTitle, nextLoad } from '../calc.js';
 import { stage } from './exercise.js';
 import { pic } from './common.js';
 import { beep } from '../sound.js';
@@ -10,58 +10,75 @@ import { busy } from '../call.js';
 
 const COLS = { kg: [['kg', 'KG', 'decimal'], ['reps', '렙', 'numeric']], body: [['kg', '추가 KG', 'decimal'], ['reps', '렙', 'numeric']], sec: [['sec', '초', 'numeric']], cardio: [['min', '분', 'decimal'], ['km', 'KM', 'decimal']] };
 const need = { kg: 'reps', body: 'reps', sec: 'sec', cardio: 'min' };
+let hold = null, ticking = null; // 재고 있는 세트와 이 화면의 시계. 자세를 보러 다녀오는 동안에도 이어서 잰다
+const typed = new WeakMap(); // 세트마다 직접 적은 칸
 
 export function workout() {
   if (!S.active) { swap('home'); return null; }
   const a = S.active, edit = !!a.editId, time = h('span', { class: 'num' });
+  tickers.delete(ticking); if (hold && !a.items.some((i) => i.sets.includes(hold.s))) { hold = null; busy(0); }
   if (!a.items.length) return { full: true, el: h('main', { class: 'screen workout' }, topbar(), h('div', { class: 'empty' }, h('h2', {}, '첫 운동을 골라 주세요'), h('p', { class: 'dim' }, '고른 순서대로 세트를 기록할 수 있습니다.'), h('button', { class: 'btn primary big', onclick: () => go('pick/workout') }, icon('plus'), '운동 추가'), h('button', { class: 'text-btn', onclick: () => finish() }, '운동 끝내기'))) };
   a.idx = Math.min(Math.max(0, a.idx), a.items.length - 1);
 
   const dashes = h('div', { class: 'dashes' }), stageBox = h('div', { class: 'wstage' }), panel = h('div', { class: 'wpanel' });
   const rest = restBar();
-  let hold = null;
-  const item = () => a.items[a.idx], ex = () => getEx(item().ex);
+  let shut = null, away = false; // shut = 떠 있는 완료 창을 닫는 함수, away = 다른 화면에 있는 동안
+  const item = () => a.items[a.idx], exOf = (it) => { const e = getEx(it.ex); return { ...e, type: typeOf(e, it.sets) }; }, ex = () => exOf(item());
 
   function topbar() { return h('header', { class: 'wtop' }, iconBtn('down', '접어 두기', () => back()), h('div', { class: 'wtime' }, edit ? h('span', {}, '기록 수정') : time), h('button', { class: 'text-btn hot', onclick: () => finish() }, icon('flag', 20), edit ? '수정 완료' : '운동완료')); }
   function move(i) { if (i < 0 || i >= a.items.length) return; hold = null; a.idx = i; saveActive(); drawAll(); window.scrollTo(0, 0); }
 
-  function drawDashes() { dashes.replaceChildren(...a.items.map((it, i) => h('button', { class: `${i === a.idx ? 'on' : ''} ${it.sets.length && it.sets.every((s) => s.done) ? 'done' : ''}`, 'aria-label': `${i + 1}번째 ${getEx(it.ex).name}`, onclick: () => move(i) }, h('i', {})))); }
+  function drawDashes() { keepFocus(dashes, () => dashes.replaceChildren(...a.items.map((it, i) => h('button', { class: `${i === a.idx ? 'on' : ''} ${it.sets.length && it.sets.every((s) => s.done) ? 'done' : ''}`, 'aria-label': `${i + 1}번째 ${getEx(it.ex).name}`, onclick: () => move(i) }, h('i', {}))))); }
   function drawAll() {
     drawDashes(); const e = ex();
     stageBox.replaceChildren(stage(e, { compact: true }), h('button', { class: 'howto', onclick: () => go('ex/' + e.id) }, icon('info', 18), '자세 보기'));
     drawPanel();
   }
   function drawPanel() {
-    const it = item(), e = ex(), past = historyOf(S.workouts.filter((w) => w.id !== a.editId), e.id, a.start), prev = past[0], cols = COLS[e.type];
+    const it = item(), e = ex(), past = historyOf(S.workouts.filter((w) => w.id !== a.editId), e.id, a.start).filter((p) => typeOf(getEx(it.ex), p.sets) === e.type), prev = past[0], cols = COLS[e.type];
     const best = past.length > 0 && { kg: Math.max(...past.map((p) => p.kg)), rm: Math.max(...past.map((p) => p.rm)), reps: Math.max(...past.map((p) => p.reps)), sec: Math.max(...past.map((p) => p.sec)), km: Math.max(...past.map((p) => p.km)) };
     const rows = it.sets.map((s, i) => row(it, e, s, i, cols)), left = it.sets.filter((s) => !s.done).length, lastItem = a.idx === a.items.length - 1;
-    panel.replaceChildren(
+    keepFocus(panel, () => fill(panel,
       h('div', { class: 'wname' }, h('h1', {}, e.name), a.items.length > 1 && h('div', {}, iconBtn('left', '이전 운동', () => move(a.idx - 1), a.idx ? '' : 'off'), iconBtn('right', '다음 운동', () => move(a.idx + 1), lastItem ? 'off' : ''))),
       h('p', { class: 'dim prev' }, prev ? [`지난번 ${ago(prev.start)}  `, h('span', { class: 'num' }, prev.sets.map((s) => setLabel(e, s)).join('  '))] : '처음 하는 운동입니다. 가벼운 무게로 시작하세요.'),
+      tip(it, e, prev),
       css(h('div', { class: 'sets', role: 'table' }, h('div', { class: 'srow shead', role: 'row' }, h('span', {}, '세트'), cols.map((c) => h('span', {}, c[1])), e.type === 'sec' && h('span', {}, '재기'), h('span', {}, '완료')), rows), { '--c': cols.length + (e.type === 'sec' ? 1 : 0) }),
       h('div', { class: 'wacts' },
-        h('button', { class: 'blue', onclick: () => { const l = it.sets.at(-1); it.sets.push({ ...(l || newItem(e.id).sets[0]), done: false, at: undefined }); saveActive(); drawPanel(); drawDashes(); } }, icon('plus', 22), '세트추가'),
-        h('button', { class: 'dim', disabled: it.sets.length < 2, onclick: () => { it.sets.pop(); saveActive(); drawPanel(); drawDashes(); } }, icon('minus', 22), '세트삭제'),
+        h('button', { class: 'blue', onclick: () => { const l = it.sets.at(-1); it.sets.push({ ...(l || newItem(e.id, null, 0, a.start).sets[0]), done: false, at: undefined }); saveActive(); drawPanel(); drawDashes(); } }, icon('plus', 22), '세트추가'),
+        h('button', { class: 'dim', disabled: it.sets.length < 2, onclick: () => { if (it.sets.pop() === hold?.s) { hold = null; busy(0); } saveActive(); drawPanel(); drawDashes(); } }, icon('minus', 22), '세트삭제'),
         h('button', { class: 'green', disabled: !left, onclick: () => { const bad = it.sets.findIndex((s) => !s.done && !num(s[need[e.type]])); if (bad >= 0) return nudge(bad); for (const s of it.sets) if (!s.done) { s.done = true; s.at = Date.now(); } if (a.items.every((x) => x.sets.every((y) => y.done))) a.rest = null; saveActive(); drawPanel(); drawDashes(); } }, icon('checks', 22), '모든 세트완료'),
         lastItem ? h('button', { class: 'hot', onclick: () => finish() }, icon('flag', 22), edit ? '수정 완료' : '운동완료') : h('button', { class: 'hot', onclick: () => move(a.idx + 1) }, icon('right', 22), '다음 운동')),
       best && h('section', {}, h('h2', {}, '최고 기록'), h('div', { class: 'stats two' }, (e.type === 'sec' ? [[best.sec, '초', '최장 시간']] : e.type === 'cardio' ? [[kg(best.km), 'km', '최장 거리']] : best.kg ? [[kg(best.kg), 'kg', '최고 무게'], [Math.round(best.rm), 'kg', '예상 1RM']] : [[best.reps, '회', '최다 횟수']]).map(([v, u, l]) => h('div', {}, h('b', { class: 'num' }, v, h('small', {}, u)), h('span', {}, l))))),
       h('section', {}, h('h2', {}, '메모'), h('textarea', { rows: 2, placeholder: '의자 4칸, 손잡이 넓게 등 나만의 세팅', value: S.notes[e.id] || '', oninput: (v) => { S.notes[e.id] = v.target.value; save(); } })),
-      h('button', { class: 'btn', onclick: order }, icon('list', 20), `운동 순서와 삭제 (${a.items.length}개)`));
+      h('button', { class: 'btn', onclick: order }, icon('list', 20), `운동 순서와 삭제 (${a.items.length}개)`)));
+  }
+  // 다음 무게 추천. 권하기만 하고, 누를 때만 아직 안 한 세트에 넣는다.
+  function tip(it, e, prev) {
+    if (edit || !S.settings.suggest) return null;
+    const box = (text, label, on) => h('div', { class: 'tip' }, h('p', { class: 'grow' }, text), on && h('button', { class: 'btn soft', onclick: () => { on(); saveActive(); drawPanel(); } }, label));
+    if (it.up) { const { k, from, to } = it.up, mine = it.sets.filter((s) => s.was !== undefined); if (mine.some((s) => s.done) || !mine.some((s) => num(s[k]) === to)) return null; return box(k === 'kg' ? `${kg(to)}kg으로 바꿨습니다.` : `${to}회로 바꿨습니다.`, '되돌리기', () => { for (const s of mine) { if (num(s[k]) === to) s[k] = s.was; delete s.was; } delete it.up; }); } // 추천으로 바꾼 세트만 본다
+    const r = nextLoad(e, prev, a.start); if (!r || it.sets.some((s) => s.done && num(s.kg) >= r.from)) return null; // 가벼운 준비 세트를 끝낸 것은 괜찮다
+    const did = prev.sets.filter((s) => num(s.kg) === r.from).map((s) => num(s.reps)), mine = () => it.sets.filter((s) => !s.done && num(s.kg) === r.from && (r.kind !== 'reps' || (did.includes(num(s.reps)) && num(s.reps) < r.to))); if (!mine().length) return null; // 이미 다른 무게나 지난번과 다른 횟수를 적었으면 권하지 않는다
+    if (r.kind === 'back') return box(`오랜만입니다. ${kg(r.from)}kg보다 가볍게 시작해 몸을 확인하세요.`);
+    if (r.kind === 'keep') return box(`지난번 ${kg(r.from)}kg에서 횟수가 줄었습니다. 같은 무게로 모두 ${r.reps}회를 채워 보세요.`);
+    const k = r.kind === 'up' ? 'kg' : 'reps', from = r.kind === 'up' ? r.from : r.reps;
+    return box(k === 'kg' ? `지난번 ${kg(r.from)}kg ${r.reps}회를 모두 채웠습니다. 오늘은 ${kg(r.to)}kg 어떠세요?` : `지난번 ${r.reps}회를 모두 채웠습니다. 같은 무게로 ${r.to}회 어떠세요?`, k === 'kg' ? `${kg(r.to)}kg으로` : `${r.to}회로`, () => { const l = mine(); for (const s of l) { s.was = s[k]; s[k] = r.to; } if (l.length) it.up = { k, from, to: r.to }; }); // 추천이 뜬 뒤에 고친 세트는 건드리지 않게 누를 때 다시 고른다
   }
   function nudge(i) { const c = panel.querySelectorAll('.srow:not(.shead)')[i]?.querySelector(`[data-k="${need[ex().type]}"]`); c?.focus(); c?.classList.add('bad'); toast(`${{ reps: '횟수', sec: '시간', min: '시간' }[need[ex().type]]}를 적어 주세요.`.replace('시간를', '시간을')); }
   function row(it, e, s, i, cols) {
-    const inputs = cols.map(([k, label, mode]) => h('input', { class: 'num', 'data-k': k, inputmode: mode, autocomplete: 'off', enterkeyhint: 'done', 'aria-label': `${i + 1}세트 ${label}`, value: s[k] ?? '', placeholder: k === 'kg' && e.type === 'body' ? '맨몸' : '0',
-      onfocus: (v) => { v.target.fresh = true; v.target.select(); }, onclick: (v) => { if (v.target.fresh) { v.target.fresh = false; v.target.setSelectionRange(0, 9); } }, onkeydown: (v) => v.key === 'Enter' && v.target.blur(),
+    const run = hold?.s === s; // 재는 동안에는 시간을 고칠 수 없다
+    // 칸에 들어올 때 값이 같던 다음 세트는 함께 바꾼다(next). 끝냈거나 재는 중이거나 직접 적은 세트는 그대로 둔다.
+    let next = []; const free = (n, k) => !n.done && n !== hold?.s && !typed.get(n)?.has(k) && String(n[k] ?? '') === String(s[k] ?? '');
+    const inputs = cols.map(([k, label, mode]) => h('input', { class: 'num', 'data-k': k, inputmode: mode, autocomplete: 'off', enterkeyhint: 'done', 'aria-label': `${i + 1}세트 ${label}`, value: s[k] ?? '', readOnly: run, placeholder: k === 'kg' && e.type === 'body' ? '맨몸' : '0',
+      onfocus: (v) => { v.target.fresh = true; v.target.select(); next = it.sets.filter((n, j) => j > i && free(n, k)); }, onclick: (v) => { if (v.target.fresh) { v.target.fresh = false; v.target.setSelectionRange(0, 9); } }, onkeydown: (v) => v.key === 'Enter' && v.target.blur(),
       oninput: (v) => {
-        v.target.fresh = false; const old = s[k], raw = v.target.value.replace(',', '.').replace(/[^\d.]/g, ''); if (raw !== v.target.value) v.target.value = raw; v.target.classList.remove('bad');
-        const val = raw === '' ? null : raw; s[k] = val;
-        // 아직 안 한 다음 세트가 같은 값이었다면 함께 바꾼다.
-        it.sets.forEach((n, j) => { if (j > i && !n.done && String(n[k] ?? '') === String(old ?? '')) { n[k] = val; const f = panel.querySelectorAll('.srow:not(.shead)')[j]?.querySelector(`[data-k="${k}"]`); if (f) f.value = val ?? ''; } });
+        v.target.fresh = false; const raw = v.target.value.replace(',', '.').replace(/[^\d.]/g, ''); if (raw !== v.target.value) v.target.value = raw; v.target.classList.remove('bad');
+        const val = raw === '' ? null : raw, mark = typed.get(s) || new Set(); s[k] = val; if (val === null) mark.delete(k); else mark.add(k); typed.set(s, mark);
+        for (const n of next) { n[k] = val; const f = panel.querySelectorAll('.srow:not(.shead)')[it.sets.indexOf(n)]?.querySelector(`[data-k="${k}"]`); if (f) f.value = val ?? ''; }
         saveActive();
       } }));
-    const run = hold && hold.item === it && hold.i === i;
     return h('div', { class: `srow ${s.done ? 'done' : ''}`, role: 'row' }, h('span', { class: 'num' }, i + 1), inputs,
-      e.type === 'sec' && h('button', { class: `hold num ${run ? 'run' : ''}`, 'aria-label': run ? '시간 재기 멈추기' : `${i + 1}세트 시간 재기`, onclick: () => { if (run) { hold = null; busy(0); } else { if (!num(s.sec)) return nudge(i); hold = { item: it, i, end: Date.now() + num(s.sec) * 1000 + 3000, sec: num(s.sec), go: false }; busy(hold.end); a.rest = null; } drawPanel(); } }, run ? '' : icon('play', 18)),
+      e.type === 'sec' && h('button', { class: `hold num ${run ? 'run' : ''}`, 'aria-label': run ? '시간 재기 멈추기' : `${i + 1}세트 시간 재기`, onclick: () => { if (run) { hold = null; busy(0); } else { if (!num(s.sec)) return nudge(i); hold = { item: it, s, end: Date.now() + num(s.sec) * 1000 + 3000, sec: num(s.sec), go: false }; busy(hold.end); a.rest = null; } drawPanel(); } }, run ? '' : icon('play', 18)),
       h('button', { class: 'chk', 'aria-label': `${i + 1}세트 완료`, 'aria-pressed': String(!!s.done), onclick: () => check(it, e, s, i) }, icon('check')));
   }
   function check(it, e, s, i) {
@@ -87,22 +104,27 @@ export function workout() {
     return { el, draw };
   }
   function finish() {
+    shut?.(); const onclose = () => { shut = null; };
     const n = a.items.reduce((s, i) => s + doneSets(i).length, 0), left = a.items.reduce((s, i) => s + i.sets.filter((x) => !x.done).length, 0);
     const drop = () => confirmSheet(edit ? '수정을 취소할까요?' : '이번 운동을 버릴까요?', edit ? '바꾼 내용은 저장되지 않습니다.' : '기록한 세트가 모두 사라지고 되돌릴 수 없습니다.', edit ? '수정 취소' : '버리기', () => { const id = a.editId; S.active = null; saveActive(); swap(id ? 'log/' + id : 'home'); }, { danger: true });
-    if (!n) return sheet('완료한 세트가 없습니다', (close) => [h('p', { class: 'dim' }, '세트 오른쪽의 체크를 눌러야 기록으로 남습니다.'), h('div', { class: 'row2' }, h('button', { class: 'btn', onclick: () => { close(); drop(); } }, edit ? '수정 취소' : '운동 버리기'), h('button', { class: 'btn primary', onclick: close }, '계속하기'))]);
-    const end = endTime(a), t = totals({ ...a, end }, getEx, S.settings.bodyKg);
-    sheet(edit ? '수정한 기록 저장' : '운동을 끝낼까요?', (close) => [
-      h('p', { class: 'num finish' }, `${t.exercises}종목 · ${t.sets}세트 · ${kg(t.volume)}kg · ${t.minutes}분`), !edit && end < Date.now() - 60000 && h('p', { class: 'dim small' }, '마지막 세트 이후 한참 지나서, 운동 시간은 마지막 세트까지로 계산했습니다.'),
-      left > 0 && h('p', { class: 'dim' }, `체크하지 않은 ${left}세트는 저장하지 않습니다.`), h('label', { class: 'field' }, '제목', h('input', { type: 'text', value: a.title, placeholder: autoTitle(a.start), oninput: (e) => { a.title = e.target.value.trim(); saveActive(); } })),
-      h('button', { class: 'btn primary big', onclick: () => { close(); const w = finishWorkout(); swap(`log/${w.id}${edit ? '' : '/new'}`); } }, edit ? '저장' : '저장하고 끝내기'), h('button', { class: 'text-btn danger', onclick: () => { close(); drop(); } }, edit ? '수정 취소' : '저장하지 않고 버리기')]);
+    if (!n) { shut = sheet('완료한 세트가 없습니다', (close) => [h('p', { class: 'dim' }, '세트 오른쪽의 체크를 눌러야 기록으로 남습니다.'), h('div', { class: 'row2' }, h('button', { class: 'btn', onclick: () => { close(); drop(); } }, edit ? '수정 취소' : '운동 버리기'), h('button', { class: 'btn primary', onclick: close }, '계속하기'))], { onclose }); return; }
+    const bad = a.items.findIndex((i) => i.sets.some(blank)); if (bad >= 0) { move(bad); return nudge(item().sets.findIndex(blank)); }
+    const w = record(a), t = totals(w, getEx, S.settings.bodyKg);
+    // 저장이 끝날 때까지 창을 잠가 둔다. 그사이 세트를 고치면 저장한 것과 달라진다.
+    const put = async (e, close) => { const box = e.currentTarget.closest('.sheet-wrap'); shut = null; box.inert = true; e.currentTarget.textContent = '저장하는 중'; const w = await finishWorkout(); box.inert = false; close(); if (w) swap(`log/${w.id}${edit ? '' : '/new'}`); };
+    shut = sheet(edit ? '수정한 기록 저장' : '운동을 끝낼까요?', (close) => [
+      h('p', { class: 'num finish' }, `${t.exercises}종목 · ${t.sets}세트 · ${kg(t.volume)}kg · ${t.minutes}분`), !edit && w.end < Date.now() - 60000 && h('p', { class: 'dim small' }, '마지막 세트 이후 한참 지나서, 운동 시간은 마지막 세트까지로 계산했습니다.'),
+      left > 0 && h('p', { class: 'dim' }, `체크하지 않은 ${left}세트는 저장하지 않습니다.`), h('label', { class: 'field' }, '제목', h('input', { type: 'text', value: a.title, placeholder: autoTitle(a.start, w.kind), oninput: (e) => { a.title = e.target.value.trim(); saveActive(); } })),
+      h('button', { class: 'btn primary big', onclick: (e) => put(e, close) }, edit ? '저장' : '저장하고 끝내기'), h('button', { class: 'text-btn danger', onclick: () => { close(); drop(); } }, edit ? '수정 취소' : '저장하지 않고 버리기')], { onclose });
   }
   const tick = (now) => {
-    if (S.active !== a) return;
+    if (S.active !== a || (away && !hold)) return tickers.delete(tick);
     time.textContent = clock((now - a.start) / 1000); rest.draw(now);
     if (hold) { const left = (hold.end - now) / 1000, b = panel.querySelector('.hold.run');
       if (left <= hold.sec && !hold.go) { hold.go = true; beep('go'); }
-      if (left <= 0) { const { item: it, i } = hold; hold = null; beep('end'); if (!it.sets[i].done) check(it, getEx(it.ex), it.sets[i], i); } else if (b) b.textContent = left > hold.sec ? `준비 ${Math.ceil(left - hold.sec)}` : Math.ceil(left); }
+      if (left <= 0) { const { item: it, s, sec } = hold; hold = null; beep('end'); if (!s.done) { s.sec = sec; check(it, exOf(it), s, it.sets.indexOf(s)); } else drawPanel(); if (shut) finish(); } else if (b) b.textContent = left > hold.sec ? `준비 ${Math.ceil(left - hold.sec)}` : Math.ceil(left); } // 완료 창이 떠 있으면 방금 끝낸 세트까지 다시 센다
   };
-  addEventListener('askfinish', finish); tickers.add(tick); drawAll(); tick(Date.now());
-  return { full: true, onleave: () => { removeEventListener('askfinish', finish); busy(0); tickers.delete(tick); viewer().stop(); }, el: h('main', { class: 'screen workout split' }, topbar(), dashes, stageBox, panel, rest.el) };
+  addEventListener('askfinish', finish); tickers.add(ticking = tick); drawAll(); tick(Date.now());
+  // 다시 그리거나 떠나면 완료 창도 닫는다. 다른 창에서 바꾼 세트를 가져왔을 때 옛 내용을 보고 저장하지 않게 한다.
+  return { full: true, onleave: () => { away = true; shut?.(); removeEventListener('askfinish', finish); if (!hold) { busy(0); tickers.delete(tick); } viewer().stop(); }, el: h('main', { class: 'screen workout split' }, topbar(), dashes, stageBox, panel, rest.el) };
 }

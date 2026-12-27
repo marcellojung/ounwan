@@ -28,13 +28,15 @@ export function lesson(id) {
   const bar = h('div', { class: 'dashes' }), tabs = h('div', {}), card = h('div', { class: 'lcard', 'aria-live': 'polite' }), foot = h('div', { class: 'row2 lfoot' }), tag = h('span', { class: 'xtag' }), ang = h('div', { class: 'ctls angles' }), close = h('button', { class: 'howto', onclick: () => { near = !near; aim(list()[i]); } });
   const ray = h('button', { class: 'ctl', 'aria-pressed': 'true', onclick: () => { v.xray = !v.xray; ray.setAttribute('aria-pressed', String(v.xray)); } }, '엑스레이');
   const list = () => (part === 'good' ? b.steps : part === 'bad' ? b.wrong : [b.drill]);
+  // 각도 버튼은 한 번만 만든다. 연습하는 중에 바꿔도 세던 횟수가 이어진다.
+  const angs = ANGLES.map(([l, y]) => h('button', { class: 'ctl', 'aria-pressed': String(angle === y), onclick: () => { angle = y; angs.forEach((x, k) => x.setAttribute('aria-pressed', String(ANGLES[k][1] === y))); aim(part === 'drill' ? null : list()[i]); } }, l)); ang.append(...angs, h('span', { class: 'grow' }), ray);
   function aim(s) { // 카메라: 각도를 직접 고르면 그 각도를 지킨다
     const [y, p] = s?.view || b.motion.cam, look = part !== 'drill' && s?.look; // 처음에는 늘 몸 전체를 보여 주고, 누르면 그 부위를 크게 본다
     v.glide(...(angle === null ? [y, p] : [angle, 8]), near && look ? look : null);
     v.corner = { l: 112, r: look ? 118 : 0, h: 46 }; close.hidden = !look; close.textContent = near ? '몸 전체 보기' : `${PART_KO[look]} 크게 보기`; close.setAttribute('aria-pressed', String(near));
   }
   function show(p = part, n = 0) {
-    if (p !== part) { part = p; right = false; } i = n; drill = null; near = false;
+    if (p !== part) { part = p; right = false; } i = n; drill = null; near = false; v.playing = true; v.canvas.style.transform = ''; // 연습하다 옮기면 멈춰 두거나 좌우를 뒤집은 그림을 되돌린다
     const s = list()[i], bad = part === 'bad' && !right;
     v.swap(part === 'bad' && !right ? `b:${b.id}:${i}` : `b:${b.id}`, bad); v.at = part === 'good' ? s.at ?? null : null; v.marks = part === 'drill' ? 'spine' : s.mark; aim(part === 'drill' ? null : s);
     tag.className = `xtag ${bad ? 'bad' : ''}`; tag.textContent = bad ? '틀린 자세' : '바른 자세';
@@ -43,7 +45,6 @@ export function lesson(id) {
   function draw(s) {
     tabs.replaceChildren(seg(PARTS, part, (p) => show(p, 0)));
     bar.replaceChildren(...list().map((_, k) => h('button', { class: k === i ? 'on' : k < i ? 'done' : '', 'aria-label': `${k + 1}번째`, onclick: () => show(part, k) }, h('i', {}))));
-    ang.replaceChildren(...ANGLES.map(([l, y]) => h('button', { class: 'ctl', 'aria-pressed': String(angle === y), onclick: () => { angle = y; aim(part === 'drill' ? null : s); draw(s); } }, l)), h('span', { class: 'grow' }), ray);
     if (part === 'good') card.replaceChildren(h('p', { class: 'lstep' }, h('b', { class: 'num' }, i + 1), h('span', {}, s.t)));
     if (part === 'bad') card.replaceChildren(h('h2', {}, s.n), h('p', { class: 'dim' }, s.t), h('p', { class: 'fix' }, icon('check', 20), h('span', {}, s.fix)), seg([[false, '틀린 자세'], [true, '바른 자세']], right, (x) => { right = x; show('bad', i); }));
     if (part === 'drill') drillCard();

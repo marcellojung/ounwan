@@ -3,6 +3,7 @@ import { S } from './store.js';
 import { isNative, native } from './native.js';
 import { resumeLock } from './nowplaying.js';
 let ctx;
+export const audio = () => ctx; // 음성 안내도 같은 통로로 낸다
 export function unlock() {
   resumeLock();
   if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); return; }

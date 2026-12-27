@@ -1,7 +1,7 @@
 // 화면 이동, 하단 탭, 진행 중 막대
 import { h, icon, toast } from './dom.js';
-import { S, load, flushPending, leaveDb, saveActive } from './store.js';
-import { clock } from './calc.js';
+import { S, load, flushPending, leaveApp, saveActive, pull } from './store.js';
+import { clock, startOfDay } from './calc.js';
 import { unlock, beep, awake } from './sound.js';
 import { art } from './nowplaying.js';
 import { artFor } from './lockart.js';
@@ -15,14 +15,13 @@ import { history, log } from './screens/history.js';
 import { workout } from './screens/workout.js';
 import { basics, lesson } from './screens/basics.js';
 import { plan, recover } from './screens/plan.js';
-import { meal } from './screens/today.js';
 import { settings, routineEdit, draft } from './screens/settings.js';
 
-const routes = { home, library, pick, ex: exercise, stretch, play, basics, lesson, history, log, plan, recover, meal, workout, settings, routine: routineEdit };
+const routes = { home, library, pick, ex: exercise, stretch, play, basics, lesson, history, log, plan, recover, workout, settings, routine: routineEdit };
 const TABS = [['home', 'home', '홈'], ['library', 'body', '운동'], ['basics', 'bone', '기본기'], ['stretch', 'stretch', '스트레칭'], ['history', 'cal', '기록']];
 art.get = artFor;
 const root = document.getElementById('app'), scroll = new Map();
-let cur = '', leave = null;
+let cur = '', leave = null, drawn = 0; // drawn = 화면을 그린 날
 
 const nav = () => { dispatchEvent(new Event('nav')); render(); };
 const at = () => window.history.state?.i || 0;
@@ -38,9 +37,9 @@ function render(keep) {
   leave?.(); leave = null;
   if (name !== 'routine' && name !== 'pick') draft.key = null; // 저장하지 않고 나간 루틴 편집은 버린다
   const fn = routes[name] || home;
-  const out = fn(...args); if (!out) return;
+  let out; try { out = fn(...args); } catch (e) { out = broken(e); } if (!out) return;
   const { el, onleave, full } = out.el ? out : { el: out };
-  leave = onleave || null; cur = path;
+  leave = onleave || null; cur = path; drawn = startOfDay(Date.now());
   root.replaceChildren(el);
   document.body.classList.toggle('full', !!full);
   const tabs = document.getElementById('tabs');
@@ -49,6 +48,8 @@ function render(keep) {
   window.scrollTo(0, keep ? y : TABS.some((t) => t[0] === name) ? scroll.get(path) || 0 : 0);
   awake(name === 'workout' || name === 'play' || name === 'lesson');
 }
+// 기록이 손상돼 화면을 그리지 못해도 설정에는 갈 수 있게 한다.
+const broken = (e) => h('main', { class: 'screen' }, h('div', { class: 'empty' }, h('h2', {}, '화면을 열지 못했습니다'), h('p', {}, '기록 일부가 손상됐을 수 있습니다. 설정에서 백업을 내보내거나 불러올 수 있습니다.'), h('p', { class: 'dim' }, String(e?.message || e)), h('button', { class: 'btn primary', onclick: () => go('settings') }, '설정 열기')));
 function mini() {
   if (!S.active) return null;
   return h('button', { class: 'mini', onclick: () => go('workout') }, h('i', { class: 'pulse' }), h('b', {}, S.active.editId ? '기록 수정 중' : '운동 중'), h('span', { class: 'num', id: 'mini-time' }, ''), h('span', { class: 'mini-go' }, '이어서 하기', icon('up', 18)));
@@ -62,13 +63,16 @@ setInterval(() => {
   const m = document.getElementById('mini-time'); if (m && a) m.textContent = a.editId ? '' : a.rest ? `휴식 ${clock(Math.ceil((a.rest.end - now) / 1000))}` : clock((now - a.start) / 1000);
   for (const f of tickers) f(now);
   callTick(now);
+  if (drawn && drawn !== startOfDay(now) && /^(#\/home)?$/.test(cur) && !document.querySelector('.sheet-wrap')) refresh(); // 켜 둔 채 자정을 넘기면 오늘 화면으로 바꾼다
 }, 250);
 
 addEventListener('popstate', nav);
 addEventListener('pointerdown', unlock, { passive: true }); addEventListener('touchend', unlock, { passive: true });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { saveActive(); flushPending(); } });
-addEventListener('pagehide', () => { saveActive(); leaveDb(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { saveActive(); flushPending(); } else pull(); });
+addEventListener('pagehide', leaveApp);
 addEventListener('saveerror', () => toast('저장하지 못했습니다. 설정에서 백업 파일을 내보내 주세요.'));
+// 다른 탭에서 바꾼 것을 가져왔을 때. 따라 하거나 고르는 중인 화면은 처음으로 돌아가므로 그대로 둔다.
+addEventListener('synced', (e) => { if (!/^#\/(play|lesson|pick|routine)/.test(cur)) refresh(); if (e.detail) toast(S.active ? '다른 창에서 기록한 세트를 불러왔습니다. 방금 누른 것은 다시 눌러 주세요.' : '다른 창에서 끝낸 운동입니다. 방금 누른 것은 저장하지 않았습니다.'); });
 
 load().then(() => { if (S.active && !location.hash) swap('workout'); else render(); }, (e) => { root.replaceChildren(h('div', { class: 'empty' }, h('h2', {}, '기록을 불러오지 못했습니다'), h('p', {}, '사파리의 개인정보 보호 탭에서는 저장할 수 없습니다. 일반 탭이나 홈 화면 앱에서 열어 주세요.'), h('p', { class: 'dim' }, String(e?.message || e)))); });
 

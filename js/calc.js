@@ -11,6 +11,9 @@ export const volumeFactor = (ex) => (ex && ex.equip === '덤벨' && !ONE_DB.has(
 
 export const setVolume = (ex, s) => num(s.kg) * num(s.reps) * volumeFactor(ex);
 export const doneSets = (item) => item.sets.filter((s) => s.done);
+export const blank = (s) => s.done && !num(s.reps) && !num(s.sec) && !num(s.min); // 끝낸 뒤에 횟수나 시간을 지운 세트
+// 횟수로 적는 종목이라도 초만 적은 기록(따라 한 스트레칭)은 초로 다룬다.
+export const typeOf = (ex, sets) => (sets.some((s) => s.sec !== undefined) && !sets.some((s) => num(s.reps)) ? 'sec' : ex.type);
 
 export function bestOf(sets) {
   let kg = 0, rm = 0, reps = 0, sec = 0, km = 0;
@@ -19,16 +22,15 @@ export function bestOf(sets) {
 }
 
 export function totals(w, getEx, bodyKg = 70) {
-  let sets = 0, reps = 0, volume = 0, exercises = 0, cardioMin = 0;
+  let sets = 0, reps = 0, volume = 0, exercises = 0, cardioMin = 0, held = 0;
   for (const it of w.items) {
     const ds = doneSets(it); if (!ds.length) continue;
     const ex = getEx(it.ex); exercises++;
-    for (const s of ds) { sets++; reps += num(s.reps); volume += setVolume(ex, s); cardioMin += num(s.min); }
+    for (const s of ds) { sets++; reps += num(s.reps); volume += setVolume(ex, s); cardioMin += num(s.min); held += num(s.sec) / 60; }
   }
-  const minutes = Math.max(0, (w.end - w.start) / 60000);
+  const minutes = Math.max(0, (w.end - w.start) / 60000, cardioMin + held); // 달리기나 버티기를 마친 뒤 몰아서 적으면 앱을 켜 둔 시간이 더 짧다
   // 칼로리는 활동 강도(MET) × 체중 × 시간으로 어림한 값이다.
-  const rest = Math.max(0, minutes - cardioMin);
-  const kcal = Math.round(bodyKg / 60 * (rest * (w.kind === 'stretch' ? 2.3 : 5) + Math.min(cardioMin, minutes || cardioMin) * 8));
+  const kcal = Math.round(bodyKg / 60 * ((minutes - cardioMin) * (w.kind === 'stretch' ? 2.3 : 5) + cardioMin * 8));
   return { sets, reps, volume: Math.round(volume), exercises, minutes: Math.round(minutes), kcal, intensity: minutes >= 1 ? Math.round(volume / minutes) : 0 };
 }
 
@@ -41,6 +43,43 @@ export function historyOf(workouts, exId, before = Infinity) {
     if (sets.length) out.push({ id: w.id, start: w.start, sets, ...bestOf(sets) });
   }
   return out.sort((a, b) => b.start - a.start);
+}
+
+// 다음 무게 추천. 지난번에 가장 무거운 무게로 한 세트들이 첫 세트의 횟수를 끝까지 지켰으면 올리고, 줄었으면 유지한다.
+// 올릴 폭이 무게의 1/8을 넘으면(가벼운 덤벨 등) 15회까지는 무게 대신 횟수를 늘린다. 1/3을 넘으면 15회를 채워도 몇 번 못 드는 무게라 권하지 않는다. 3주 넘게 쉬었으면 올리지 않는다.
+export const stepOf = (ex) => (ex.equip === '덤벨' ? 2 : ex.group === '하체' || ex.id === 'deadlift' ? 5 : 2.5);
+export function nextLoad(ex, last, now = Date.now()) {
+  if (ex.type !== 'kg' || !last) return null;
+  const from = Math.max(...last.sets.map((s) => num(s.kg))), top = last.sets.filter((s) => num(s.kg) === from), reps = num(top[0]?.reps), step = stepOf(ex);
+  if (!from || top.length < 2 || reps < 3) return null; // 한 번만 든 최고 무게로는 판단하지 않는다
+  if (now - last.start > 21 * DAY) return { kind: 'back', from, reps };
+  if (top.some((s) => num(s.reps) < reps)) return { kind: 'keep', from, reps };
+  if (step > from / 8 && reps < 15) return { kind: 'reps', from, reps, to: Math.min(15, reps + 2) };
+  return step > from / 3 ? null : { kind: 'up', from, reps, to: Math.round((from + step) * 100) / 100 };
+}
+
+// 백업을 권할 때: 마지막 백업 뒤로 운동을 다섯 번 넘게 했고 2주가 지났을 때. '나중에'를 누르면 2주 동안 다시 묻지 않는다.
+export function backupDue(workouts, { lastBackup = 0, backupLater = 0 }, now = Date.now()) {
+  const fresh = workouts.filter((w) => w.end > lastBackup), first = Math.min(...fresh.map((w) => w.start));
+  return fresh.length >= 5 && now - (lastBackup || first) >= 14 * DAY && now - backupLater >= 14 * DAY ? fresh.length : 0;
+}
+
+// 두 탭에서 따로 고친 기록 합치기. base = 마지막으로 읽거나 쓴 것, mine = 이 탭, theirs = 지금 저장된 것.
+// 한쪽만 바꾼 것은 그쪽을 따르고, 둘 다 바꿨으면 id나 이름이 같은 것끼리 나눠 다시 본다. 그래도 겹치면 이 탭의 것이 남는다.
+export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const ids = (l) => Array.isArray(l) && l.every((x) => x?.id);
+export function merge(base, mine, theirs) {
+  if (same(mine, theirs) || same(theirs, base)) return mine; if (same(mine, base) || mine === undefined) return theirs;
+  const obj = (o) => !!o && typeof o === 'object' && !Array.isArray(o), by = (l) => (ids(l) ? Object.fromEntries(l.map((x) => [x.id, x])) : {});
+  if (ids(mine) && ids(theirs)) return Object.values(merge(by(base), by(mine), by(theirs)));
+  if (!obj(mine) || !obj(theirs)) return mine;
+  return Object.fromEntries(Object.keys({ ...mine, ...theirs }).map((k) => [k, merge(base?.[k], mine[k], theirs[k])]).filter(([, v]) => v !== undefined));
+}
+// 바뀐 곳만 추린 [고치기 전, 고친 뒤]. merge에 넣으면 그만큼만 얹는다.
+export function changes(base, mine) {
+  const was = {}, now = {}, trim = (a, b) => { const m = new Map(b.map((x) => [x.id, JSON.stringify(x)])); return a.filter((x) => m.get(x.id) !== JSON.stringify(x)); };
+  for (const k of Object.keys({ ...base, ...mine })) if (!same(base[k], mine[k])) [was[k], now[k]] = ids(base[k]) && ids(mine[k]) ? [trim(base[k], mine[k]), trim(mine[k], base[k])] : [base[k], mine[k]];
+  return [was, now];
 }
 
 // 이 운동에서 새로 세운 기록. 이전 기록이 없으면 신기록으로 치지 않는다.
@@ -82,7 +121,7 @@ export const clock = (s) => { s = Math.max(0, Math.floor(s)); const h = Math.flo
 export const kg = (n) => { const r = Math.round(n * 10) / 10; return Number.isInteger(r) ? r.toLocaleString('ko-KR') : r.toFixed(1); };
 
 export function setLabel(ex, s) {
-  if (ex.type === 'sec') return `${num(s.sec)}초`;
+  if (ex.type === 'sec' || (num(s.sec) && !num(s.reps))) return `${num(s.sec)}초`; // 횟수로 적던 스트레칭도 따라 하면 초로 남는다
   if (ex.type === 'cardio') return `${num(s.min)}분${num(s.km) ? ` ${num(s.km)}km` : ''}`;
   return num(s.kg) ? `${kg(num(s.kg))}×${num(s.reps)}` : `${num(s.reps)}회`;
 }
@@ -102,7 +141,7 @@ export function quickPlan(list, areas, min, sec, ready, workouts = []) {
   const n = {}; for (const w of workouts) if (w.kind === 'stretch') for (const i of w.items) n[i.ex] = (n[i.ex] || 0) + 1;
   const piles = areas.map((a) => list.filter((e) => e.area === a).sort((x, y) => (n[x.id] || 0) - (n[y.id] || 0))), out = [];
   let left = min * 60;
-  for (let k = 0; piles.some((p) => p[k]); k++) for (const p of piles) { const e = p[k]; if (!e) continue; const t = (e.sides === 2 ? 2 : 1) * (sec + ready); if (t <= left + ready) { out.push(e); left -= t; } }
+  for (let k = 0; piles.some((p) => p[k]); k++) for (const p of piles) { const e = p[k]; if (!e) continue; const t = (e.sides === 2 ? 2 : 1) * (sec + ready); if (t <= left) { out.push(e); left -= t; } }
   return { sec, items: list.filter((e) => out.includes(e)).sort((a, b) => ORDER(a) - ORDER(b)).map((e) => e.id) };
 }
 const LAST = ['등·코어', '엉덩이·고관절', '안쪽 허벅지', '뒤허벅지'], ORDER = (e) => (e.area === '워밍업' ? 0 : LAST.includes(e.area) ? 2 : 1); // 서서 하는 것부터 바닥으로

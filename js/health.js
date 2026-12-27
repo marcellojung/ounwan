@@ -1,8 +1,8 @@
 // 매일 체크, 회복, 주간 계획, 칼로리 계산. 화면과 무관한 순수 함수만 둔다. 모두 어림값이다.
 import { DAY, num, doneSets, totals, startOfDay, startOfWeek, addDays } from './calc.js';
+import { LIFT_ROUTINES } from './data/exercises.js';
 
 export const dayKey = (t) => { const d = new Date(t), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
-export const CUP = 250;
 
 // ── 칼로리: 기초대사량은 Mifflin-St Jeor 식, 여기에 활동량을 곱하고 목표에 맞춰 더하거나 뺀다.
 export const GOALS = [['gain', '근육 늘리기'], ['keep', '유지하기'], ['lose', '체지방 줄이기']];
@@ -14,8 +14,6 @@ export function nutrition(p, kg) {
   const ref = Math.min(kg, 25 * (p.height / 100) ** 2), protein = Math.round(ref * { gain: 1.8, keep: 1.6, lose: 2 }[goal]), fat = Math.round((kcal * 0.25) / 9);
   return { bmr: Math.round(bmr), burn: Math.round(burn / 10) * 10, kcal, protein, fat, carb: Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4)), young };
 }
-export const cupsFor = (kg) => Math.min(12, Math.max(6, Math.round((kg * 30) / CUP))); // 몸무게 1kg에 30ml
-export const eaten = (day) => (day?.meals || []).reduce((s, m) => ({ kcal: s.kcal + num(m.kcal), p: s.p + num(m.p), c: s.c + num(m.c), f: s.f + num(m.f) }), { kcal: 0, p: 0, c: 0, f: 0 });
 
 // ── 회복: 큰 근육은 사흘, 작은 근육은 이틀을 기준으로 한 세트 수만큼 오래 걸린다고 본다.
 const BIG = new Set(['quads', 'hamstrings', 'glutes', 'back', 'chest', 'lowerBack']);
@@ -40,7 +38,7 @@ export function weekPlan(plan, routines, workouts, getEx, now = Date.now()) {
   if (!plan?.days?.length) return null;
   const w0 = startOfWeek(now), days = [...plan.days].sort((a, b) => a - b), week = workouts.filter((w) => w.start >= w0 && w.kind !== 'stretch'), used = new Set();
   const list = SPLIT[days.length].map((k, i) => {
-    const d = DAYS_OF[k], r = d.routine ? routines.find((x) => x.id === d.routine) : null, items = r?.items || d.items; if (!items?.length) return null;
+    const d = DAYS_OF[k], r = d.routine ? [...routines, ...LIFT_ROUTINES].find((x) => x.id === d.routine && x.items.length) : null, items = r?.items || d.items; if (!items?.length) return null; // 기본 루틴을 지웠거나 비웠으면 처음 구성을 쓴다
     const did = [...week].reverse().find((w) => !used.has(w.id) && matches(w, items)); if (did) used.add(did.id);
     return { key: k, name: r?.name || d.name, items, day: days[i], did: did?.start || 0 };
   }).filter(Boolean);
@@ -51,10 +49,15 @@ export function weekPlan(plan, routines, workouts, getEx, now = Date.now()) {
   return { list, next, swapped, ready: next ? fresh(next) : 1, isDay: days.includes(today), did, today };
 }
 
-// ── 통계
+// 그때 몸무게: 그날이나 그 전에 마지막으로 잰 것, 없으면 그 뒤에 처음 잰 것, 한 번도 재지 않았으면 kg
+export function weightAt(days, t, kg) {
+  const at = dayKey(t), l = Object.keys(days).filter((d) => days[d]?.kg).sort(), d = l.filter((x) => x <= at).at(-1) || l[0]; return d ? days[d].kg : kg;
+}
+
+// ── 통계. count = 운동한 횟수, days = 운동한 날(하루에 두 번 해도 하루)
 export function weeks(workouts, getEx, n = 12, now = Date.now()) {
-  const w0 = startOfWeek(now), out = Array.from({ length: n }, (_, i) => ({ t: addDays(w0, (i - n + 1) * 7), count: 0, volume: 0, minutes: 0 }));
-  for (const w of workouts) { const t = startOfWeek(w.start), b = out.find((x) => x.t === t); if (!b || w.kind === 'stretch') continue; const s = totals(w, getEx); b.count++; b.volume += s.volume; b.minutes += s.minutes; }
+  const w0 = startOfWeek(now), out = Array.from({ length: n }, (_, i) => ({ t: addDays(w0, (i - n + 1) * 7), count: 0, days: 0, volume: 0, minutes: 0 })), seen = new Set();
+  for (const w of workouts) { const t = startOfWeek(w.start), d = startOfDay(w.start), b = out.find((x) => x.t === t); if (!b || w.kind === 'stretch') continue; const s = totals(w, getEx); b.count++; if (!seen.has(d)) b.days++; seen.add(d); b.volume += s.volume; b.minutes += s.minutes; }
   return out;
 }
 // 목표를 지킨 주가 몇 주 이어졌는지. 이번 주는 채웠을 때만 센다.
@@ -62,4 +65,3 @@ export function streak(workouts, goal, now = Date.now()) {
   const by = new Map(); for (const w of workouts) if (w.kind !== 'stretch') { const t = startOfWeek(w.start), s = by.get(t) || new Set(); s.add(startOfDay(w.start)); by.set(t, s); }
   const ok = (t) => (by.get(t)?.size || 0) >= goal; let t = startOfWeek(now), n = 0; if (ok(t)) n++; for (t = addDays(t, -7); ok(t); t = addDays(t, -7)) n++; return n;
 }
-export const series = (days, key, n, now = Date.now()) => Array.from({ length: n }, (_, i) => { const t = addDays(startOfDay(now), i - n + 1); return { t, v: num(days[dayKey(t)]?.[key]) }; });
