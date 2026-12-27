@@ -4,15 +4,15 @@ export const AI = [
   "id": "m1-1",
   "name": "든든한 코치 1",
   "about": "낮고 차분한 남자 목소리",
-  "dir": "m1-1-50b5f73f",
+  "dir": "m1-1-8de28d23",
   "ext": "m4a",
-  "pace": 0.127
+  "pace": 0.125
  },
  {
   "id": "m2-1",
   "name": "다정한 형 1",
   "about": "밝게 북돋아 주는 남자 목소리",
-  "dir": "m2-1-c13f77f4",
+  "dir": "m2-1-2957314e",
   "ext": "m4a",
   "pace": 0.131
  },
@@ -20,17 +20,17 @@ export const AI = [
   "id": "f1-1",
   "name": "차분한 선생님 1",
   "about": "천천히 이끌어 주는 여자 목소리",
-  "dir": "f1-1-3683e6c1",
+  "dir": "f1-1-fbe404c0",
   "ext": "m4a",
-  "pace": 0.175
+  "pace": 0.137
  },
  {
   "id": "f2-1",
   "name": "또렷한 트레이너 1",
   "about": "힘 있고 산뜻한 여자 목소리",
-  "dir": "f2-1-5c7d9741",
+  "dir": "f2-1-51c2ad6d",
   "ext": "m4a",
-  "pace": 0.131
+  "pace": 0.13
  }
 ];
 export const VOICES = {
