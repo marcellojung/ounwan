@@ -7,6 +7,8 @@ import { stage } from './exercise.js';
 import { pic } from './common.js';
 import { beep } from '../sound.js';
 import { busy } from '../call.js';
+import { musicSheet } from './musicpick.js';
+import { canPlay, kindOf } from '../music.js';
 
 const COLS = { kg: [['kg', 'KG', 'decimal'], ['reps', '렙', 'numeric']], body: [['kg', '추가 KG', 'decimal'], ['reps', '렙', 'numeric']], sec: [['sec', '초', 'numeric']], cardio: [['min', '분', 'decimal'], ['km', 'KM', 'decimal']] };
 const need = { kg: 'reps', body: 'reps', sec: 'sec', cardio: 'min' };
@@ -25,7 +27,8 @@ export function workout() {
   let shut = null, away = false; // shut = 떠 있는 완료 창을 닫는 함수, away = 다른 화면에 있는 동안
   const item = () => a.items[a.idx], exOf = (it) => { const e = getEx(it.ex); return { ...e, type: typeOf(e, it.sets) }; }, ex = () => exOf(item());
 
-  function topbar() { return h('header', { class: 'wtop' }, iconBtn('down', '접어 두기', () => back()), h('div', { class: 'wtime' }, edit ? h('span', {}, '기록 수정') : time), h('button', { class: 'text-btn hot', onclick: () => finish() }, icon('flag', 20), edit ? '수정 완료' : '운동완료')); }
+  function topbar() { return h('header', { class: 'wtop' }, iconBtn('down', '접어 두기', () => back()), h('div', { class: 'wtime' }, edit ? h('span', {}, '기록 수정') : time), h('div', { class: 'wright' }, !edit && canPlay && a.items.length > 0 && musicBtn(), h('button', { class: 'text-btn hot', onclick: () => finish() }, icon('flag', 20), edit ? '수정 완료' : '운동완료'))); }
+  function musicBtn() { const b = iconBtn('music', '배경 음악', () => musicSheet('lift', mark), 'song-btn'), mark = () => { b.classList.toggle('on', !!kindOf('lift')); }; mark(); return b; }
   function move(i) { if (i < 0 || i >= a.items.length) return; hold = null; a.idx = i; saveActive(); drawAll(); window.scrollTo(0, 0); }
 
   function drawDashes() { keepFocus(dashes, () => dashes.replaceChildren(...a.items.map((it, i) => h('button', { class: `${i === a.idx ? 'on' : ''} ${it.sets.length && it.sets.every((s) => s.done) ? 'done' : ''}`, 'aria-label': `${i + 1}번째 ${getEx(it.ex).name}`, onclick: () => move(i) }, h('i', {}))))); }

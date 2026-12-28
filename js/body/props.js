@@ -31,9 +31,12 @@ const strap = (pts, wide, r = 0.0065) => [-1, 0, 1].flatMap((k) => pts.slice(1).
 
 const make = {
   // 폼롤러: 몸이 움직인 거리의 절반만큼 같은 방향으로 굴러간다.
-  foam: (o, J) => { const z = o.z + (J.pelvis[2] - o.z0) / 2, w = (o.w || 0.6) / 2, x = o.x || 0; return [rod([x - w, 0.072, z], [x + w, 0.072, z], 0.072, FOAM, 0.05), rod([x - w - 0.002, 0.072, z], [x + w + 0.002, 0.072, z], 0.03, DARK, 0.05)]; },
+  // ax: 'z'면 등 밑에 세로로 놓고, hand면 손을 얹은 자리를 따라 구른다.
+  foam: (o, J) => { if (o.ax === 'z') return [rod([0, 0.072, o.z - o.l], [0, 0.072, o.z], 0.072, FOAM, 0.05), rod([0, 0.072, o.z - o.l - 0.002], [0, 0.072, o.z + 0.002], 0.03, DARK, 0.05)]; const z = o.hand ? mid(J.a.Wr, J.b.Wr)[2] + 0.05 : o.z + (J.pelvis[2] - o.z0) / 2, w = (o.w || 0.6) / 2, x = o.x || 0; return [rod([x - w, 0.072, z], [x + w, 0.072, z], 0.072, FOAM, 0.05), rod([x - w - 0.002, 0.072, z], [x + w + 0.002, 0.072, z], 0.03, DARK, 0.05)]; },
   // 두 손 사이의 밴드
   band: (o, J) => strap([J.a.Gr, J.b.Gr], [0, 1, 0]),
+  // 뒤통수에 두르고 두 손으로 앞에서 잡은 밴드
+  bandHead: (o, J) => { const P = (x, z) => add(J.neck, apply3(J.Rn, [x, 0.115, z])); return strap([J.a.Gr, P(0.088, 0.03), P(0.07, -0.06), P(0, -0.092), P(-0.07, -0.06), P(-0.088, 0.03), J.b.Gr], [0, 1, 0]); },
   // 두 손에서 한 발바닥으로 이어지는 밴드
   bandFoot: (o, J) => { const F = J[o.side || 'l'], sole = add(F.An, add(mul(F.Rf[1], -0.085), mul(F.Rf[2], 0.07))), P = (x) => add(sole, mul(F.Rf[0], x)); return strap([J.a.Gr, P(0.05), P(-0.05), J.b.Gr], F.Rf[2]); },
   // 두 무릎 위에 두른 고리 밴드

@@ -2,6 +2,7 @@
 import { S } from './store.js';
 import { AI, VOICES } from './data/voices.js';
 import { audio } from './sound.js';
+import { duck } from './music.js';
 import { stretch } from './speed.js';
 const synth = typeof speechSynthesis === 'undefined' ? null : speechSynthesis;
 let queue = [], now = null; // now = 지금 나오는 말. 멈추면 { stop }을 부른다
@@ -73,14 +74,14 @@ function phone(text, job, end) {
   } catch { end(); }
 }
 async function run() {
-  if (now || !queue.length) return;
-  const { text, fail } = queue.shift(), job = { stop() {}, fail }; now = job;
+  if (now || !queue.length) { if (!now) duck(false); return; }
+  const { text, fail } = queue.shift(), job = { stop() {}, fail }; now = job; duck(true);
   const end = () => { if (now !== job) return; job.done?.(); now = null; run(); };
   if (url(text)) { if (await clip(text, job, end) || now !== job) return; if (fail) { hush(); return fail(); } }
   phone(text, job, end);
 }
 export const talking = () => !!now || queue.length > 0;
-export function hush() { queue = []; const j = now; now = null; j?.stop(); }
+export function hush() { queue = []; const j = now; now = null; j?.stop(); duck(false); }
 // 하던 말을 멈추고 새로 말한다. after를 켜면 하던 말이 끝난 뒤에 잇는다. fail을 주면 AI 목소리를 못 받았을 때 폰 목소리로 바꾸지 않고 fail을 부른다(목소리를 고르며 들어 볼 때).
 export function say(texts, { after = false, fail } = {}) {
   if (!S.settings.voice) return;

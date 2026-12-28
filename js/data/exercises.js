@@ -210,7 +210,7 @@ export const EXERCISES = [
     ['bBridge', '밴드 엉덩이 들기', 'glutes hamstrings', 1, ['고리 밴드를 무릎 위에 두르고 누워 무릎을 세운다.', '무릎을 살짝 벌려 밴드를 팽팽하게 한다.', '엉덩이를 조이며 들었다가 천천히 내린다.'], ['무릎이 안으로 모이지 않게 한다.', '허리를 꺾어 더 높이 들지 않는다.'], '밴드'],
     ['bWalk', '밴드 옆으로 걷기', 'glutes', 2, ['고리 밴드를 무릎 위에 두르고 살짝 앉는다.', '밴드가 팽팽하도록 발을 골반 너비로 둔다.', '낮은 자세 그대로 옆으로 한 걸음씩 걷는다.'], ['두 발을 완전히 붙이지 않는다.', '몸을 좌우로 흔들지 않는다.'], '밴드'],
   ].map(([id, name, m, sides, how, avoid, tool]) => x(id, name, '스트레칭', tool || '맨몸', m, '', how, avoid, { type: 'sec', sides, area: AREAS[AREA_OF[id]] })),
-  ...STRETCH_MORE.map(([id, name, m, sides, how, avoid, area]) => x(id, name, '스트레칭', '맨몸', m, '', how, avoid, { type: 'sec', sides, area: AREAS[area] })),
+  ...STRETCH_MORE.map(([id, name, m, sides, how, avoid, area, tool]) => x(id, name, '스트레칭', tool || '맨몸', m, '', how, avoid, { type: 'sec', sides, area: AREAS[area] })),
 ];
 
 export const STRETCH_TOOLS = ['맨몸', '폼롤러', '밴드'];
@@ -231,4 +231,9 @@ export const STRETCH_ROUTINES = [
   { id: 's-full', name: '자기 전 전신', sec: 30, items: ['sCatCow', 'sChild', 'sDog', 'sCobra', 'sGlute', 'sTwist', 'sKnees'] },
   { id: 's-foam', name: '폼롤러로 풀기', sec: 30, items: ['fBack', 'fLat', 'fGlute', 'fHam', 'fQuad', 'fCalf'] },
   { id: 's-band', name: '밴드로 몸풀기', sec: 30, items: ['bPass', 'bApart', 'bRotate', 'bHam', 'bBridge', 'bWalk'] },
+  { id: 's-neck', name: '목 · 어깨 집중', sec: 30, note: '뻐근한 목과 어깨 주변만 골라 풉니다. 어지럽거나 팔이 저리면 멈추세요.', items: ['nTurn', 'sNeck', 'nLev', 'nPush', 'nNerve', 'nWall', 'nHug', 'nClasp'] },
+  { id: 's-foam-up', name: '폼롤러 상체', sec: 40, items: ['fNeck', 'fBack', 'fLat', 'fChest'] },
+  { id: 's-foam-low', name: '폼롤러 하체', sec: 40, items: ['fGlute', 'fHam', 'fSway', 'fCalf'] },
+  { id: 's-band-up', name: '밴드 상체', sec: 30, items: ['bNeck', 'bRaise', 'bApart', 'bRotate', 'bPass', 'bSide'] },
+  { id: 's-band-low', name: '밴드 하체', sec: 30, items: ['bHam', 'bBridge', 'bWalk'] },
 ];

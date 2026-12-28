@@ -28,6 +28,7 @@ const P = {
   play: '<path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/>', pause: '<path d="M8.500 5.500v13M15.500 5.500v13" stroke-width="3"/>', skip: '<path d="M6 5.500v13l9-6.500zM18 5.500v13"/>',
   trash: '<path d="M5 7h14M10 7V4.500h4V7M7 7l.8 12.500h8.400L17 7"/>', edit: '<path d="M5 19h3.500L19 8.500 15.500 5 5 15.500z"/>', search: '<circle cx="11" cy="11" r="6"/><path d="m15.500 15.500 4.500 4.500"/>',
   yt: '<rect x="3" y="6" width="18" height="12.500" rx="3.500"/><path d="m10.500 9.500 4.500 2.750-4.500 2.750z" fill="currentColor"/>', link: '<path d="M14 5h5v5M19 5l-8 8M11 6H6.500A1.500 1.500 0 0 0 5 7.500v10A1.500 1.500 0 0 0 6.500 19h10a1.500 1.500 0 0 0 1.500-1.500V13"/>',
+  music: '<path d="M9 17.500V6l10-2v11.500"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="16.500" cy="15.500" r="2.500"/>',
   info: '<circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8h.01"/>', redo: '<path d="M5 12a7 7 0 1 0 2.200-5.100M5 4.500v3.500h3.500"/>', more: '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/>',
 };
 export const icon = (n, size = 24) => { const s = document.createElement('span'); s.className = 'ic'; s.innerHTML = `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`; return s; };

@@ -3,7 +3,7 @@ import { EXERCISES, LIFT_ROUTINES, STRETCH_ROUTINES } from './data/exercises.js'
 import { autoTitle, num, doneSets, blank, lastSetAt, fmtFull, merge, changes, same, typeOf, AIM } from './calc.js';
 import { isNative, native, syncWorkout } from './native.js';
 
-const fresh = () => ({ v: 1, settings: { bodyKg: 70, rest: 60, sound: true, awake: true, lock: true, call: 2, voice: false, voiceId: '', voiceRate: 1, voicePitch: 1, gap: 5, quick: 30, goal: 3, checks: ['workout', 'stretch', 'weight'], lastBackup: 0, backupLater: 0, suggest: true }, routines: structuredClone(LIFT_ROUTINES), stretches: structuredClone(STRETCH_ROUTINES), workouts: [], custom: [], videos: {}, notes: {}, basics: {}, days: {}, habits: [], foods: [], plan: null, given: STRETCH_ROUTINES.map((r) => r.id) });
+const fresh = () => ({ v: 1, settings: { bodyKg: 70, rest: 60, sound: true, awake: true, lock: true, call: 2, voice: false, voiceId: '', voiceRate: 1, voicePitch: 1, musicStretch: 'calm', musicLift: '', musicVol: 2, gap: 5, quick: 30, goal: 3, checks: ['workout', 'stretch', 'weight'], lastBackup: 0, backupLater: 0, suggest: true }, routines: structuredClone(LIFT_ROUTINES), stretches: structuredClone(STRETCH_ROUTINES), workouts: [], custom: [], videos: {}, notes: {}, basics: {}, days: {}, habits: [], foods: [], plan: null, given: STRETCH_ROUTINES.map((r) => r.id) });
 export const S = { ...fresh(), active: null };
 const byId = new Map(EXERCISES.map((e) => [e.id, e]));
 export const getEx = (id) => byId.get(id) || S.custom.find((e) => e.id === id) || { id, name: '삭제된 운동', group: '기타', equip: '', type: 'kg', main: [], sub: [], how: [], avoid: [] };

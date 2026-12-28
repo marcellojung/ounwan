@@ -12,6 +12,7 @@ export function silentWav(sec = 20, rate = 8000) {
   v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); text(36, 'data'); v.setUint32(40, n, true);
   return b;
 }
+export const music = { on: false, session: (t) => { if (t === 'playback' || !cur) session(t); } }; // 배경 음악(music.js)이 쓰는 자리. 잠금화면의 재생·멈춤도 함께 듣는다
 const session = (type) => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch { /* 지원 안 함 */ } };
 // 아이폰은 화면을 누른 순간에만 재생을 허용하므로, 누를 때마다 멈춰 있으면 다시 켠다.
 export function resumeLock() { if (cur && el?.paused) el.play().catch(() => {}); }
@@ -27,11 +28,11 @@ export function position(state, now = Date.now()) {
 export function showOnLock(state) {
   if (!canShowOnLock) return;
   const was = cur; cur = state;
-  if (!state) { if (!was) return; el?.pause(); ms.metadata = null; ms.playbackState = 'none'; session('transient'); return; }
+  if (!state) { if (!was) return; el?.pause(); ms.metadata = null; ms.playbackState = 'none'; if (!music.on) session('transient'); return; }
   if (!el) {
     el = new Audio(URL.createObjectURL(new Blob([silentWav()], { type: 'audio/wav' }))); el.loop = true;
     el.addEventListener('play', () => { ms.playbackState = 'playing'; }); el.addEventListener('pause', () => { if (cur) ms.playbackState = 'paused'; });
-    ms.setActionHandler('play', resumeLock); ms.setActionHandler('pause', () => el.pause());
+    ms.setActionHandler('play', () => { resumeLock(); music.play?.(); }); ms.setActionHandler('pause', () => { el.pause(); music.pause?.(); });
   }
   if (!was) session('playback');
   resumeLock();

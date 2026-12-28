@@ -1,13 +1,16 @@
-import { h, fill, icon, iconBtn, sheet, confirmSheet, toast, css } from '../dom.js';
+import { h, fill, keepFocus, icon, iconBtn, sheet, confirmSheet, toast, css } from '../dom.js';
 import { S, getEx, allExercises, save, logStretch, uid, getPoint, setPoint } from '../store.js';
 import { go, swap, refresh, tickers } from '../app.js';
-import { EXERCISES, MUSCLE_KO } from '../data/exercises.js';
-import { AREAS } from '../data/stretches.js';
+import { EXERCISES, MUSCLE_KO, STRETCH_TOOLS } from '../data/exercises.js';
+import { AREAS, ZONES, inZone, routineIn } from '../data/stretches.js';
 import { MOTIONS } from '../body/motions.js';
 import { viewer } from '../body/stage.js';
 import { stage } from './exercise.js';
 import { pic, seg, chips, stepper } from './common.js';
-import { say, hush, talking, preload, secs } from '../voice.js';
+import { say, hush, talking, preload, secs, voiceNow } from '../voice.js';
+import { pickSheet } from './voicepick.js';
+import { musicPart } from './musicpick.js';
+import { hold as holdMusic, onTrack } from '../music.js';
 import { SAY, intro, cues } from '../coach.js';
 import { beep } from '../sound.js';
 import { ago, quickPlan, startOfDay } from '../calc.js';
@@ -34,8 +37,8 @@ function begin(r) {
 function rest() {
   const p = stopped(); return p && h('section', { class: 'note' }, h('b', {}, `하던 스트레칭: ${p.name}`), h('p', { class: 'dim' }, `${p.where} 이어 할 수 있습니다.`), h('div', { class: 'row2' }, h('button', { class: 'btn', onclick: () => { setPoint(null); refresh(); } }, '그만하기'), h('button', { class: 'btn primary', onclick: () => go('play/' + p.id) }, '이어 하기')));
 }
-const FILTERS = ['전체', ...AREAS, '폼롤러', '밴드'];
-let filter = '전체', areas = new Set(), long = 10;
+// 도구와 부위를 따로 골라 겹쳐서 거른다. 루틴과 동작 목록에 함께 쓴다.
+let tool = '전체', zone = '전체', areas = new Set(), long = 10, kit = '맨몸';
 const onFloor = (id) => { const m = MOTIONS[id]; return (m.loop?.[0] || m.B).p[1] < 0.7 ? 1 : 0; };
 const span = (r) => { const s = steps(r).length * (r.sec + gap()); return !s ? '할 동작 없음' : s < 60 ? `약 ${s}초` : `약 ${Math.round(s / 60)}분`; };
 // 동작 시간과 인터벌 조절. 고칠 때마다 on을 부른다.
@@ -45,33 +48,42 @@ const times = (sec, setSec, on) => [
 
 export function stretch() {
   return h('main', { class: 'screen' }, h('header', { class: 'home-top st' }, h('h1', {}, '스트레칭'), h('button', { class: 'btn soft', onclick: () => go('routine/new-stretch') }, icon('plus', 20), '루틴 만들기')),
-    rest(), quick(), h('div', { class: 'sec-head' }, h('h2', {}, '루틴')),
-    h('div', { class: 'cards' }, S.stretches.map((r) => { const last = S.workouts.find((w) => w.kind === 'stretch' && w.title === r.name); return h('article', { class: 'card routine st' },
-      h('button', { class: 'card-main', onclick: () => detail(r) }, h('div', { class: 'row' }, h('h3', {}, r.name), h('span', { class: 'dim small' }, `${span(r)}${last ? ' · ' + ago(last.start) : ''}`)), h('div', { class: 'pics' }, r.items.slice(0, 5).map((i) => pic(getEx(i), 's')), r.items.length > 5 && h('span', { class: 'dim num' }, `+${r.items.length - 5}`))),
-      h('button', { class: 'btn soft', 'aria-label': `${r.name} 시작`, disabled: !steps(r).length, onclick: () => begin(r) }, '시작')); })),
-    browse());
+    rest(), quick(), browse());
 }
+const card = (r) => { const last = S.workouts.find((w) => w.kind === 'stretch' && w.title === r.name); return h('article', { class: 'card routine st' },
+  h('button', { class: 'card-main', onclick: () => detail(r) }, h('div', { class: 'row' }, h('h3', {}, r.name), h('span', { class: 'dim small' }, `${span(r)}${last ? ' · ' + ago(last.start) : ''}`)), h('div', { class: 'pics' }, r.items.slice(0, 5).map((i) => pic(getEx(i), 's')), r.items.length > 5 && h('span', { class: 'dim num' }, `+${r.items.length - 5}`))),
+  h('button', { class: 'btn soft', 'aria-label': `${r.name} 시작`, disabled: !steps(r).length, onclick: () => begin(r) }, '시작')); };
 // 부위만 고르면 바로 시작한다. 덜 해 본 동작부터 시간에 맞게 고른다.
 function quick() {
   const box = h('section', { class: 'card quick' });
   const draw = () => {
-    const r = quickPlan(all.filter((e) => e.equip === '맨몸'), [...areas], long, S.settings.quick, gap(), S.workouts);
+    const can = all.filter((e) => e.equip === kit), has = (a) => can.some((e) => e.area === a); for (const a of [...areas]) if (!has(a)) areas.delete(a); // 그 도구로 할 동작이 없는 부위는 고를 수 없다
+    const r = quickPlan(can, [...areas], long, S.settings.quick, gap(), S.workouts);
     r.items.sort((x, y) => onFloor(x) - onFloor(y)); // 섰다 누웠다 하지 않게 서서 하는 동작부터
     fill(box, h('h2', {}, '어디가 뻐근한가요?'),
-      h('div', { class: 'wrapchips' }, AREAS.map((a) => h('button', { class: `chip ${areas.has(a) ? 'on' : ''}`, 'aria-pressed': String(areas.has(a)), onclick: () => { areas.has(a) ? areas.delete(a) : areas.add(a); draw(); } }, a))),
+      seg(STRETCH_TOOLS.map((t) => [t, t]), kit, (v) => { kit = v; draw(); }),
+      h('div', { class: 'wrapchips' }, AREAS.map((a) => h('button', { class: `chip ${areas.has(a) ? 'on' : ''}`, disabled: !has(a), 'aria-pressed': String(areas.has(a)), onclick: () => { areas.has(a) ? areas.delete(a) : areas.add(a); draw(); } }, a))),
       seg([[5, '5분'], [10, '10분'], [15, '15분']], long, (v) => { long = v; draw(); }),
       h('div', { class: 'timeline' }, h('span', { class: 'dim small num' }, `동작 ${S.settings.quick}초 · 인터벌 ${gap()}초`), h('button', { class: 'text-btn', onclick: () => sheet('시간 조절', () => times(S.settings.quick, (v) => { S.settings.quick = v; }, draw)) }, '시간 조절')),
       areas.size ? h('div', { class: 'pics' }, r.items.slice(0, 5).map((i) => pic(getEx(i), 's')), r.items.length > 5 && h('span', { class: 'dim num' }, `+${r.items.length - 5}`)) : null,
-      h('button', { class: 'btn primary big', disabled: !r.items.length, onclick: () => { S.quick = { id: 'quick', name: [...areas].slice(0, 2).join(', ') + (areas.size > 2 ? ' 외' : '') + ' 풀기', ...r }; save(); if (getPoint()?.id === 'quick') setPoint(null); go('play/quick'); } }, icon('play'), !areas.size ? '부위를 골라 주세요' : r.items.length ? `${r.items.length}동작 따라 하기` : '동작 시간을 줄여 주세요'));
+      h('button', { class: 'btn primary big', disabled: !r.items.length, onclick: () => { S.quick = { id: 'quick', name: [...areas].slice(0, 2).join(', ') + (areas.size > 2 ? ' 외' : '') + (kit === '맨몸' ? '' : ` ${kit}로`) + ' 풀기', ...r }; save(); if (getPoint()?.id === 'quick') setPoint(null); go('play/quick'); } }, icon('play'), !areas.size ? '부위를 골라 주세요' : r.items.length ? `${r.items.length}동작 따라 하기` : '동작 시간을 줄여 주세요'));
   };
   draw(); return box;
 }
 function browse() {
-  const box = h('section', { class: 'browse' });
-  const draw = () => { const on = (e) => filter === '전체' || e.area === filter || e.equip === filter, list = allExercises().filter((e) => e.group === '스트레칭' && on(e));
-    box.replaceChildren(h('div', { class: 'sec-head' }, h('h2', {}, '동작 모두 보기'), h('span', { class: 'dim small num' }, `${list.length}개`)), chips(FILTERS, filter, (v) => { filter = v; const x = box.querySelector('.chips').scrollLeft; draw(); box.querySelector('.chips').scrollLeft = x; }),
-      h('div', { class: 'grid' }, list.map((e) => h('button', { class: 'tile', onclick: () => go('ex/' + e.id) }, pic(e), h('b', {}, e.name), h('span', { class: 'dim small' }, e.equip === '맨몸' ? e.main.map((m) => MUSCLE_KO[m]).join(', ') : e.equip))))); };
-  draw(); return box;
+  const box = h('div', { class: 'browse' }), bars = h('div', { class: 'filters' });
+  const bar = (label, opts, val, on) => { const c = chips(['전체', ...opts], val, on); c.setAttribute('role', 'group'); c.setAttribute('aria-label', label); return h('div', { class: 'filter' }, h('span', { class: 'dim small', 'aria-hidden': 'true' }, label), c); };
+  const draw = () => {
+    const at = [...bars.querySelectorAll('.chips')].map((c) => c.scrollLeft);
+    keepFocus(bars, () => fill(bars, bar('도구', STRETCH_TOOLS, tool, (v) => { tool = v; draw(); }), bar('부위', ZONES, zone, (v) => { zone = v; draw(); })));
+    bars.querySelectorAll('.chips').forEach((c, i) => { c.scrollLeft = at[i] || 0; });
+    const list = allExercises().filter((e) => e.group === '스트레칭' && (tool === '전체' || e.equip === tool) && (zone === '전체' || inZone(e, zone)));
+    const uses = (r) => { const l = r.items.map(getEx); return (tool === '전체' || (tool === '맨몸' ? l.length > 0 && l.every((e) => e.equip === tool) : l.some((e) => e.equip === tool))) && (zone === '전체' || routineIn(l, zone)); }, mine = S.stretches.filter(uses);
+    fill(box, h('div', { class: 'sec-head' }, h('h2', {}, '루틴'), h('span', { class: 'dim small num' }, `${mine.length}개`)), mine.length ? h('div', { class: 'cards' }, mine.map(card)) : h('p', { class: 'dim' }, '여기에 맞는 루틴이 없습니다. 아래 동작으로 루틴을 만들 수 있습니다.'),
+      h('div', { class: 'sec-head' }, h('h2', {}, '동작 모두 보기'), h('span', { class: 'dim small num' }, `${list.length}개`)),
+      h('div', { class: 'grid' }, list.map((e) => h('button', { class: 'tile', onclick: () => go('ex/' + e.id) }, pic(e), h('b', {}, e.name), h('span', { class: 'dim small' }, [e.equip !== '맨몸' && e.equip, e.area && e.main.map((m) => MUSCLE_KO[m]).join(', ')].filter(Boolean).join(' · '))))));
+  };
+  draw(); return [bars, box];
 }
 function detail(r) {
   const was = [r.sec, gap()].join();
@@ -92,7 +104,7 @@ export function play(id) {
   // want = 정한 시간, gone = 지난 시간. 정한 시간을 줄였다 되돌려도 남은 시간이 맞는다. spent = 지금까지 타이머가 간 시간(초). 멈춰 두거나 폰이 잠든 시간은 들어가지 않는다
   const fit = () => { len = Math.max(want, gone + 1); left = len - gone; };
   const begin = (p, s) => { phase = p; want = s; gone = 0; fit(); };
-  function pause(v) { if (!v && paused) last = performance.now(); paused = v; if (v) hush(); if (!v && line) say(line); viewer().playing = !v; playBtn.replaceChildren(icon(v ? 'play' : 'pause', 34)); playBtn.setAttribute('aria-label', v ? '계속하기' : '멈추기'); live(); }
+  function pause(v) { holdMusic(v); if (!v && paused) last = performance.now(); paused = v; if (v) hush(); if (!v && line) say(line); viewer().playing = !v; playBtn.replaceChildren(icon(v ? 'play' : 'pause', 34)); playBtn.setAttribute('aria-label', v ? '계속하기' : '멈추기'); live(); }
   // 잠금화면 표시
   const sideText = (s) => ['', '첫 번째 쪽', '반대쪽'][s.side];
   function live() {
@@ -113,13 +125,15 @@ export function play(id) {
     plan.shift(); said.add(c.say); line = c.show ? c.say : null; say(c.say); // 남은 시간을 알리는 말은 되풀이하지 않는다
   }
   const timeBtn = h('button', { class: 'timebtn', onclick: () => { if (asking) return; asking = true; const was = paused; pause(true); sheet('시간 조절', (close) => [...times(r.sec, (v) => { r.sec = v; if (id === 'quick') S.settings.quick = v; if (phase === 'hold') retime(v); }, () => { if (phase === 'ready') retime(gap()); drawTime(); }), h('button', { class: 'btn primary big', onclick: close }, was ? '확인' : '이어서 하기')], { onclose: () => { asking = false; if (!over) pause(was); } }); } });
-  const drawTime = () => { timeBtn.replaceChildren('동작 ', h('span', { class: 'num' }, `${r.sec}초`), ' · 인터벌 ', h('span', { class: 'num' }, `${gap()}초`), ' 조절'); }, info = h('div', { class: 'pinfo' }, name, side, ring, cue, next, timeBtn);
+  const drawTime = () => { timeBtn.replaceChildren('동작 ', h('span', { class: 'num' }, `${r.sec}초`), ' · 인터벌 ', h('span', { class: 'num' }, `${gap()}초`), ' 조절'); }, voiceBtn = h('button', { class: 'timebtn', onclick: () => { if (asking) return; asking = true; const was = paused; pause(true); holdMusic(false); pickSheet(drawTalk, { live: true, top: musicPart('stretch'), onclose: () => { asking = false; onTrack(null); if (over) return; hush(); if (S.settings.voice) load(); if (phase === 'ready') hello(); pause(was); } }); } }), info = h('div', { class: 'pinfo' }, name, side, ring, cue, next, h('div', { class: 'timebtns' }, timeBtn, voiceBtn));
   // 지금 하고 있는 동작에도 바로 적용한다. 이미 지난 시간은 그대로 둔다.
   function retime(s) {
     if (s === want) return; want = s; fit(); if (phase === 'hold') setPlan(); else hello(); paint();
   }
-  const talk = h('button', { class: 'text-btn', 'aria-pressed': String(!!S.settings.voice), onclick: () => { S.settings.voice = !S.settings.voice; save(); talk.setAttribute('aria-pressed', String(S.settings.voice)); talk.textContent = voiceText(); if (S.settings.voice) { load(); if (!paused) say(line); } else hush(); } }, voiceText());
+  const talk = h('button', { class: 'text-btn', 'aria-pressed': String(!!S.settings.voice), onclick: () => { S.settings.voice = !S.settings.voice; save(); drawTalk(); if (S.settings.voice) { load(); if (!paused) say(line); } else hush(); } }, voiceText());
   function voiceText() { return S.settings.voice ? '음성 켜짐' : '음성 꺼짐'; }
+  // 따라 하는 도중에 목소리를 바꾼다. 닫으면 하던 말을 새 목소리로 다시 한다.
+  function drawTalk() { talk.setAttribute('aria-pressed', String(S.settings.voice)); talk.textContent = voiceText(); voiceBtn.textContent = '목소리 · 음악'; voiceBtn.setAttribute('aria-label', `목소리와 음악 바꾸기, 목소리는 지금은 ${S.settings.voice ? voiceNow()?.name || '없음' : '꺼짐'}`); }
   function show() {
     const s = list[i]; begin('ready', gap()); said.clear(); cue.textContent = s.e.how.slice(0, -1).join(' '); hello(); if (paused) hush(); else say(line);
     box.replaceChildren(stage(s.e)); viewer().canvas.style.transform = s.side === 2 ? 'scaleX(-1)' : ''; viewer().playing = !paused;
@@ -150,7 +164,7 @@ export function play(id) {
   };
   // 이 루틴에서 쓸 음성을 미리 받는다
   const load = () => preload(list.flatMap((s, k) => [...intro(s.e, { side: s.side, first: !k, last: false, gap: gap() }), ...cues(s.e, { side: s.side, sec: r.sec, hold: holds(s.e), gap: gap() }).map((c) => c.say)]).concat(SAY.last, SAY.done));
-  load(); tickers.add(tick); show(); tick();
+  load(); drawTalk(); tickers.add(tick); show(); tick();
   // 잠긴 뒤 다음 동작으로 넘어가도 그림이 있도록 미리 만들어 둔다.
   if (!isNative && S.settings.lock) r.items.forEach((x, k) => setTimeout(() => artFor(x), 400 * (k + 1)));
   return { full: true, onleave: () => { leave(); tickers.delete(tick); hush(); syncStretch(null, S, getEx); const v = viewer(); v.canvas.style.transform = ''; v.playing = true; v.stop(); }, el: h('main', { class: 'screen play' }, h('header', { class: 'wtop' }, iconBtn('x', '끝내기', quit), h('div', { class: 'wtime' }, r.name), talk), dash, box, info, h('div', { class: 'pctl' }, iconBtn('left', '이전 동작', () => step(-1)), playBtn, iconBtn('skip', '다음 동작', () => step(1)))) };

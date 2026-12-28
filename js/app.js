@@ -4,6 +4,7 @@ import { S, load, flushPending, leaveApp, saveActive, pull } from './store.js';
 import { clock, startOfDay } from './calc.js';
 import { unlock, beep, awake } from './sound.js';
 import { art } from './nowplaying.js';
+import { onScreen, kick } from './music.js';
 import { artFor } from './lockart.js';
 import { startUpdates } from './update.js';
 import { callTick } from './call.js';
@@ -46,6 +47,7 @@ function render(keep) {
   tabs.hidden = !!full;
   tabs.replaceChildren(...(full ? [] : [mini(), h('div', { class: 'tabs-in' }, TABS.map(([id, ic, label]) => h('button', { class: id === name || (id === 'history' && name === 'log') || (id === 'library' && name === 'ex') ? 'on' : '', onclick: () => { if (name !== id) go(id); else window.scrollTo({ top: 0, behavior: 'smooth' }); } }, icon(ic), h('span', {}, label))))].filter(Boolean)));
   window.scrollTo(0, keep ? y : TABS.some((t) => t[0] === name) ? scroll.get(path) || 0 : 0);
+  onScreen(name);
   awake(name === 'workout' || name === 'play' || name === 'lesson');
 }
 // 기록이 손상돼 화면을 그리지 못해도 설정에는 갈 수 있게 한다.
@@ -68,6 +70,7 @@ setInterval(() => {
 
 addEventListener('popstate', nav);
 addEventListener('pointerdown', unlock, { passive: true }); addEventListener('touchend', unlock, { passive: true });
+addEventListener('pointerdown', kick, { passive: true }); addEventListener('touchend', kick, { passive: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { saveActive(); flushPending(); } else pull(); });
 addEventListener('pagehide', leaveApp);
 addEventListener('saveerror', () => toast('저장하지 못했습니다. 설정에서 백업 파일을 내보내 주세요.'));

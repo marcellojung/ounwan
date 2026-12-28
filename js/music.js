@@ -1,0 +1,54 @@
+// 배경 음악. 스트레칭과 운동에서 따로 고르고, 트레이너가 말하는 동안에는 작아진다.
+import { S } from './store.js';
+import { audio } from './sound.js';
+import { silentWav, music as card } from './nowplaying.js';
+import { TRACKS } from './data/music.js';
+export const canPlay = typeof Audio === 'function';
+const at = {}, urls = new Map(), LOUD = { 1: 0.22, 2: 0.45, 3: 0.9 };
+let el, gain, scene = '', kind = '', held = false, talk = false, job = 0, off = 0, ready = false;
+export let track = null; // 지금 나오는 곡
+let changed = null; export const onTrack = (fn) => { changed = fn; };
+
+// 파일을 통째로 받아서 튼다. 사파리는 저장해 둔 파일을 나눠 달라고 하면 못 읽는다
+const file = (t) => { if (!urls.has(t.file)) urls.set(t.file, fetch('./js/music/' + t.file).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then((b) => URL.createObjectURL(b)).catch((e) => { urls.delete(t.file); throw e; })); return urls.get(t.file); };
+const list = (k) => TRACKS.filter((t) => t.kind === k), pickAt = (k, n) => { const l = list(k); return l[((n % l.length) + l.length) % l.length]; };
+const level = () => (kind && !held ? (LOUD[S.settings.musicVol] || LOUD[2]) * (talk ? 0.35 : 1) : 0);
+function volume(sec = 0.15) { const v = level(); if (gain) gain.gain.setTargetAtTime(v, gain.context.currentTime, sec); else if (el) el.volume = v; }
+function setup() {
+  if (!el) { el = new Audio(); el.addEventListener('ended', () => { if (ready) next(); }); }
+  const ctx = audio(); // 아이폰은 재생기의 소리 크기를 바꿀 수 없어 음성과 같은 통로로 낸다
+  if (ctx?.createMediaElementSource && !gain) { gain = ctx.createGain(); gain.gain.value = 0; ctx.createMediaElementSource(el).connect(gain).connect(ctx.destination); el.volume = 1; }
+}
+// 화면을 누른 순간에만 재생을 허용하는 폰이 있어, 멈춰 있으면 누를 때마다 다시 켠다
+export function kick() { if (!kind || held || !el) return; setup(); if (ready && el.paused && !el.ended) el.play().catch(() => {}); volume(); }
+async function start(fail) {
+  const mine = ++job, k = kind, l = list(k); clearTimeout(off); setup(); card.on = true; card.session('playback');
+  ready = false; if (!el.src) { el.src = URL.createObjectURL(new Blob([silentWav(1)], { type: 'audio/wav' })); el.play().catch(() => {}); } // 누른 순간에 한 번 켜 두면, 다 받은 뒤에도 재생할 수 있다
+  at[k] ??= Math.floor(Math.random() * l.length);
+  for (let n = 0; n < l.length; n++) {
+    const t = pickAt(k, at[k]); let u; try { u = await file(t); } catch { if (mine !== job) return; at[k]++; continue; } // 못 받으면 받아 둔 다른 곡으로
+    if (mine !== job) return;
+    el.src = u; ready = true; track = t; changed?.(); if (!held) el.play().catch(() => {}); volume(0.6);
+    file(pickAt(k, at[k] + 1)).catch(() => {}); return;
+  }
+  track = null; changed?.(); fail?.();
+}
+export function next() { if (!kind) return; at[kind] = (at[kind] || 0) + 1; start(); }
+function stop() { job++; kind = ''; track = null; ready = false; changed?.(); if (!el) return; volume(0.1); clearTimeout(off); off = setTimeout(() => { if (!kind) el.pause(); }, 500); card.on = false; card.session('transient'); }
+function use(k, fail) { k = canPlay && list(k).length ? k : ''; if (k === kind) return kick(); if (!k) return stop(); kind = k; start(fail); }
+
+// 멈춤. 따라 하기를 멈추면 음악도 멈춘다
+export function hold(v) { held = v; if (!el || !kind) return; clearTimeout(off); if (v) { volume(0.05); off = setTimeout(() => { if (held) el.pause(); }, 250); } else kick(); }
+// 말하는 동안 줄인다
+export function duck(v) { if (talk === v) return; talk = v; volume(v ? 0.08 : 0.4); }
+const KEY = { stretch: 'musicStretch', lift: 'musicLift' };
+// 화면이 바뀔 때 부른다. 운동 음악은 운동을 접어 두고 다른 화면을 봐도 이어진다
+export function onScreen(name) {
+  const a = S.active, lifting = !!a && !a.editId && a.items.length > 0, to = name === 'play' ? 'stretch' : lifting && (name === 'workout' || scene === 'lift') ? 'lift' : '';
+  if (to !== scene) held = false; scene = to; use(to && S.settings[KEY[to]]);
+}
+export function setKind(where, k, { fail, listen } = {}) { S.settings[KEY[where]] = k; clearTimeout(trial); if (listen && scene !== where) { held = false; use(k, fail); if (k) trial = setTimeout(() => use(scene && S.settings[KEY[scene]]), 15000); } else if (scene === where) use(k, fail); }
+let trial; // 설정에서 고르면 15초만 들려준다
+export function setVolume(v) { S.settings.musicVol = v; volume(); }
+export const kindOf = (where) => S.settings[KEY[where]] || '';
+card.pause = () => { if (kind) el?.pause(); }; card.play = kick;
