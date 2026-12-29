@@ -1,5 +1,5 @@
 import { h, icon, iconBtn, toast, confirmSheet, sheet, fill, keepFocus } from '../dom.js';
-import { S, save, flush, getEx, uid, backupText, parseBackup, restore, wipe, newItem } from '../store.js';
+import { S, save, flush, getEx, uid, backupText, parseBackup, restore, wipe, newItem, swapIn } from '../store.js';
 import { go, back, refresh } from '../app.js';
 import { fmtFull, num, blank, AIM, aimText } from '../calc.js';
 import { head, pic, seg, stepper } from './common.js';
@@ -11,8 +11,9 @@ import { hush, voiceChoices, voiceNow, onVoices } from '../voice.js';
 import { listen, setVoice, pickSheet, RATES } from './voicepick.js';
 import { SAY } from '../coach.js';
 import { canPlay } from '../music.js';
-import { kinds, loud } from './musicpick.js';
+import { kinds, loud, quietRows, muted } from './musicpick.js';
 import { TRACKS } from '../data/music.js';
+import { swapSheet } from './swap.js';
 
 const row = (label, desc, ctl) => h('div', { class: 'set' }, h('div', { class: 'grow' }, h('b', {}, label), desc && h('p', { class: 'dim small' }, desc)), ctl);
 const toggle = (k, label, after) => h('button', { class: `switch ${S.settings[k] ? 'on' : ''}`, role: 'switch', 'aria-checked': String(S.settings[k]), 'aria-label': label, onclick: (e) => { S.settings[k] = !S.settings[k]; e.currentTarget.classList.toggle('on', S.settings[k]); e.currentTarget.setAttribute('aria-checked', String(S.settings[k])); save(); after?.(); } }, h('i', {}));
@@ -48,9 +49,10 @@ export function settings() {
   if (isNative) native('status').then((s) => { if (!s || (s.live && s.alerts)) return; lock.hidden = false; lock.append(h('b', {}, s.live ? '휴식 종료 알림이 꺼져 있습니다' : '잠금화면 표시가 꺼져 있습니다'), h('p', { class: 'dim' }, s.live ? '화면이 잠긴 동안 휴식이 끝나도 알려 줄 수 없습니다. 아이폰 설정에서 알림을 켜 주세요.' : '아이폰 설정에서 실시간 현황을 켜면 운동 중인 세트와 휴식 시간이 잠금화면에 보입니다.'), h('button', { class: 'text-btn hot', onclick: () => native('settings') }, '아이폰 설정 열기')); });
   return { full: true, onleave: () => { onVoices(null); hush(); }, el: h('main', { class: 'screen settings' }, head('설정'),
     lock, !installed && !isNative && h('section', { class: 'note' }, h('b', {}, '홈 화면에 추가하기'), h('p', { class: 'dim' }, '사파리 아래쪽 공유 버튼 → "홈 화면에 추가"를 누르면 앱처럼 쓸 수 있습니다. 홈 화면 앱과 사파리는 기록을 따로 저장하니, 추가한 뒤에는 홈 화면 앱에서만 기록하세요.')),
-    h('section', {}, h('h2', {}, '운동'), row('몸무게', '칼로리를 어림할 때 씁니다.', number('bodyKg', '몸무게', 'kg', 30, 250)), row('기본 휴식 시간', '세트를 완료하면 자동으로 시작됩니다.', number('rest', '기본 휴식 시간', '초', 10, 600)), row('다음 무게 추천', '지난번 세트를 모두 채웠으면 조금 올려 보라고 권합니다.', toggle('suggest', '다음 무게 추천')), row('소리', '휴식이 끝나거나 동작이 바뀔 때 울립니다.', toggle('sound', '소리')), !isNative && canShowOnLock && row('잠금화면에 표시', '운동 중인 세트와 남은 휴식 시간을 잠금화면에 띄우고, 잠겨 있어도 종료음을 울립니다. 켜 두면 운동하는 동안 다른 음악 앱의 소리가 멈춥니다.', toggle('lock', '잠금화면에 표시', () => syncWorkout(S, getEx))), row('운동 중 화면 켜 두기', isNative ? '꺼도 휴식 시간은 잠금화면에 계속 보입니다.' : '잠금화면 표시를 끈 상태로 화면이 잠기면 종료음이 울리지 않습니다.', toggle('awake', '운동 중 화면 켜 두기'))),
-    h('section', {}, h('h2', {}, '스트레칭'), row('인터벌', '동작과 동작 사이에 쉬면서 자세를 바꾸는 시간입니다.', number('gap', '인터벌', '초', 3, 60, true)), row('음성 안내', '자세, 주의할 점, 호흡, 남은 시간을 읽어 줍니다.', toggle('voice', '음성 안내', () => { drawVoice(); if (S.settings.voice) listen([SAY.first, SAY.breath]); else hush(); })), voice),
-    canPlay && h('section', { class: 'msec' }, h('h2', {}, '배경 음악'), h('p', { class: 'dim' }, '트레이너 음성과 따로 켜고 끕니다. 고르면 잠깐 들려주고, 음성이 나올 때는 저절로 작아집니다. 처음 듣는 곡은 인터넷이 필요합니다. 켜 두면 다른 음악 앱의 소리는 멈춥니다.'), songs),
+    h('section', {}, h('h2', {}, '소리'), quietRows(refresh)),
+    h('section', {}, h('h2', {}, '운동'), row('몸무게', '칼로리를 어림할 때 씁니다.', number('bodyKg', '몸무게', 'kg', 30, 250)), row('기본 휴식 시간', '세트를 완료하면 자동으로 시작됩니다.', number('rest', '기본 휴식 시간', '초', 10, 600)), row('다음 무게 추천', '지난번 세트를 모두 채웠으면 조금 올려 보라고 권합니다.', toggle('suggest', '다음 무게 추천')), !isNative && canShowOnLock && muted(row('잠금화면에 표시', '운동 중인 세트와 남은 휴식 시간을 잠금화면에 띄우고, 잠겨 있어도 종료음을 울립니다. 운동을 시작할 때 다른 앱의 음악이 멈춥니다. 음악을 다시 틀면 그대로 두고, 대신 이 표시를 쉽니다.', toggle('lock', '잠금화면에 표시', () => syncWorkout(S, getEx)))), row('운동 중 화면 켜 두기', isNative ? '꺼도 휴식 시간은 잠금화면에 계속 보입니다.' : '잠금화면 표시를 끈 상태로 화면이 잠기면 종료음이 울리지 않습니다.', toggle('awake', '운동 중 화면 켜 두기'))),
+    h('section', {}, h('h2', {}, '스트레칭'), row('인터벌', '동작과 동작 사이에 쉬면서 자세를 바꾸는 시간입니다.', number('gap', '인터벌', '초', 3, 60, true)), muted(row('음성 안내', '자세, 주의할 점, 호흡, 남은 시간을 읽어 줍니다.', toggle('voice', '음성 안내', () => { drawVoice(); if (S.settings.voice) listen([SAY.first, SAY.breath]); else hush(); }))), muted(voice)),
+    canPlay && muted(h('section', { class: 'msec' }, h('h2', {}, '배경 음악'), h('p', { class: 'dim' }, '트레이너 음성과 따로 켜고 끕니다. 고르면 잠깐 들려주고, 음성이 나올 때는 저절로 작아집니다. 처음 듣는 곡은 인터넷이 필요합니다. 켜 두면 다른 음악 앱의 소리는 멈춥니다.'), songs)),
     !isNative && h('section', {}, h('h2', {}, '다시 부르기'), h('p', { class: 'dim' }, `세트를 하나 이상 끝낸 뒤 휴식이 끝나고 이 시간 동안 아무 조작이 없으면 소리와 안내로 부릅니다. 세 번까지 부릅니다.${canShowOnLock ? ' 화면이 잠긴 동안에는 "잠금화면에 표시"가 켜져 있어야 부를 수 있습니다.' : ''}`), wait, notify),
     h('section', {}, h('h2', {}, '백업'), h('p', { class: 'dim' }, `기록은 이 폰에만 있습니다. 폰을 바꾸거나 앱을 지우기 전에 꼭 내보내세요. ${S.settings.lastBackup ? `마지막 백업: ${fmtFull(S.settings.lastBackup)}` : '아직 백업한 적이 없습니다.'}`), h('div', { class: 'row2' }, h('button', { class: 'btn', onclick: () => file.click() }, '불러오기'), h('button', { class: 'btn primary', onclick: exportBackup }, '내보내기')), file),
     h('section', {}, h('h2', {}, '계산 방법'), h('p', { class: 'dim' }, '볼륨은 무게 × 횟수의 합입니다. 덤벨은 한 개 무게를 적으면 두 개로 계산합니다. 1RM은 Epley 공식, 칼로리는 몸무게와 시간으로 어림한 값입니다. 하루 칼로리 목표는 Mifflin-St Jeor 식에 활동량을 곱해 구합니다.')),
@@ -80,7 +82,7 @@ export function routineEdit(id) {
   const r = draft.r, box = h('ul', { class: 'plain' }), done = () => { draft.key = null; back(st ? 'stretch' : 'home'); };
   const goal = (e) => h('button', { class: `aim num ${r.goals?.[e.id] ? 'on' : ''}`, 'aria-label': `${e.name} ${e.type === 'cardio' ? '시간' : '세트와 횟수'} 정하기`, onclick: () => aimSheet(r, e, draw) }, aimText(e, r.goals?.[e.id]) || (e.type === 'cardio' ? '시간 정하기' : e.type === 'sec' ? '세트·시간 정하기' : '세트·횟수 정하기'));
   const guide = () => h('li', { class: 'dim' }, st ? '할 동작을 순서대로 넣어 주세요.' : '할 운동을 순서대로 넣고, 운동마다 세트와 횟수를 정하세요. 만든 루틴은 홈에서 바로 시작하고, 내 계획에서 요일마다 넣을 수 있습니다.');
-  const draw = () => box.replaceChildren(...(r.items.length ? r.items.map((i, n) => h('li', { class: 'xrow' }, pic(getEx(i), 's'), h('div', { class: 'grow' }, h('b', {}, getEx(i).name), !st && goal(getEx(i))), iconBtn('up', '위로', () => { if (n) { r.items.splice(n - 1, 0, r.items.splice(n, 1)[0]); draw(); } }, n ? '' : 'off'), iconBtn('x', `${getEx(i).name} 빼기`, () => { r.items.splice(n, 1); draw(); }))) : [guide()]));
+  const draw = () => box.replaceChildren(...(r.items.length ? r.items.map((i, n) => h('li', { class: 'xrow' }, pic(getEx(i), 's'), h('div', { class: 'grow' }, h('b', {}, getEx(i).name), h('div', { class: 'aims' }, !st && goal(getEx(i)), h('button', { class: 'aim swap', 'aria-label': `${getEx(i).name} 바꾸기`, onclick: () => swapSheet(getEx(i), { not: r.items, onpick: (e) => { swapIn(r, i, e.id); draw(); } }) }, icon('swap', 16), '바꾸기'))), iconBtn('up', '위로', () => { if (n) { r.items.splice(n - 1, 0, r.items.splice(n, 1)[0]); draw(); } }, n ? '' : 'off'), iconBtn('x', `${getEx(i).name} 빼기`, () => { r.items.splice(n, 1); draw(); }))) : [guide()]));
   draw();
   return { full: true, el: h('main', { class: 'screen has-foot' }, h('header', { class: 'top' }, iconBtn('left', '뒤로', done), h('div', { class: 'top-t' }, h('h1', {}, isNew ? '루틴 만들기' : '루틴 수정')), !isNew ? iconBtn('trash', '루틴 삭제', () => confirmSheet('이 루틴을 지울까요?', '지난 운동 기록은 그대로 남습니다.', '지우기', () => { S[pool] = S[pool].filter((x) => x.id !== id); flush(); done(); }, { danger: true })) : h('span', { class: 'icon-btn' })),
     h('label', { class: 'field' }, '루틴 이름', h('input', { type: 'text', value: r.name, placeholder: st ? '예: 아침 스트레칭' : '예: 가슴 · 삼두', oninput: (e) => { r.name = e.target.value; } })), box, h('button', { class: 'btn', onclick: () => go(st ? 'pick/stretch' : 'pick/routine') }, icon('plus', 20), st ? '동작 추가' : '운동 추가'),

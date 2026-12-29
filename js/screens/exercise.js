@@ -4,6 +4,7 @@ import { go, back, refresh } from '../app.js';
 import { viewer } from '../body/stage.js';
 import { VIDEOS } from '../data/videos.js';
 import { isNative, native } from '../native.js';
+import { session } from '../nowplaying.js';
 import { MUSCLE_KO } from '../data/exercises.js';
 import { historyOf, kg, fmtFull, setLabel } from '../calc.js';
 import { head, has3d, heatFor, xpic } from './common.js';
@@ -34,6 +35,7 @@ function video(ex) {
     box.append(h('button', { class: 'vid', 'aria-label': `${title} 재생`, onclick: () => {
       if (!navigator.onLine) return toast('영상은 인터넷에 연결되어 있을 때 볼 수 있습니다.');
       if (isNative) return native('open', { url: `https://www.youtube.com/watch?v=${id}&t=${start}s` });
+      session('auto'); // 폰이 무음이어도 영상 소리는 나오게 한다. 다른 앱의 소리는 멈춘다
       box.firstChild.replaceWith(h('iframe', { class: 'vid', src: `https://www.youtube-nocookie.com/embed/${id}?playsinline=1&autoplay=1&rel=0&start=${start}`, title, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' }));
     } }, img, h('i', { class: 'playbtn' }, icon('play', 30))), h('p', { class: 'vcap' }, h('b', {}, title), ch && h('span', { class: 'dim small' }, ch)));
   } else box.append(h('p', { class: 'dim' }, '골라 둔 영상이 없습니다. 유튜브에서 찾아 링크를 저장해 두세요.'));

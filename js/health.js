@@ -40,7 +40,7 @@ export function weekPlan(plan, routines, workouts, getEx, now = Date.now()) {
   const list = SPLIT[days.length].map((k, i) => {
     const d = DAYS_OF[k], own = routines.find((x) => x.id === plan.own?.[days[i]] && x.items.length), r = own || (d.routine ? [...routines, ...LIFT_ROUTINES].find((x) => x.id === d.routine && x.items.length) : null), items = r?.items || d.items; if (!items?.length) return null; // 기본 루틴을 지웠거나 비웠으면 처음 구성을 쓴다
     const did = [...week].reverse().find((w) => !used.has(w.id) && matches(w, items)); if (did) used.add(did.id);
-    return { key: k, name: r?.name || d.name, items, goals: r?.goals, own: own?.id, day: days[i], did: did?.start || 0 };
+    return { key: k, name: r?.name || d.name, items, goals: r?.goals, own: own?.id, routine: r && routines.includes(r) ? r.id : undefined, day: days[i], did: did?.start || 0 };
   }).filter(Boolean);
   const today = weekday(now), left = list.filter((s) => !s.did), rec = recovery(workouts, getEx, now), did = week.some((w) => startOfDay(w.start) === startOfDay(now));
   const fresh = (s) => { const n = setsBy(s.items.map((ex) => ({ ex, sets: [{ done: true }] })), getEx), all = Object.values(n).reduce((a, b) => a + b, 0) || 1; return Object.entries(n).reduce((a, [m, v]) => a + v * (rec[m]?.ready ?? 1), 0) / all; };

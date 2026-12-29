@@ -19,6 +19,16 @@ export const typeOf = (ex, sets) => (sets.some((s) => s.sec !== undefined) && !s
 export const AIM = { kg: ['reps', '횟수', '회', 10, 1, 100, 1], body: ['reps', '횟수', '회', 10, 1, 100, 1], sec: ['sec', '시간', '초', 30, 5, 600, 5], cardio: ['min', '시간', '분', 20, 5, 180, 5] };
 export const aimText = (ex, g) => (!g ? '' : ex.type === 'cardio' ? `${g.v}분` : `${g.n}세트 × ${g.v}${AIM[ex.type][2]}`);
 
+// 같은 부위의 다른 운동. near = 주동근이 겹치는 운동을 쓰는 근육이 비슷한 차례로, rest = 같은 부위의 나머지. not = 빼고 볼 운동.
+// 기구가 없어서 바꾸는 것이므로 같은 기구를 쓰는 운동은 조금 뒤로 보낸다.
+export function similar(ex, all, not = []) {
+  const load = (e) => ({ ...Object.fromEntries((e.sub || []).map((m, i) => [m, i ? 0.3 : 0.45])), ...Object.fromEntries((e.main || []).map((m) => [m, 1])) }), size = (o) => Math.hypot(...Object.values(o)) || 1;
+  const mine = load(ex), like = (e) => { const o = load(e); return Object.entries(o).reduce((s, [m, v]) => s + v * (mine[m] || 0), 0) / size(o) / size(mine) - (e.equip === ex.equip ? 0.1 : 0) - (e.type === ex.type ? 0 : 0.05); };
+  const kind = (e) => (e.group === '스트레칭' ? 1 : e.type === 'cardio' ? 2 : 0), pool = all.filter((e) => e.id !== ex.id && !not.includes(e.id) && kind(e) === kind(ex));
+  const near = pool.filter((e) => e.main?.some((m) => ex.main.includes(m))).map((e) => [like(e), e]).sort((a, b) => b[0] - a[0]).map(([, e]) => e);
+  return { near, rest: kind(ex) === 1 ? [] : pool.filter((e) => e.group === ex.group && !near.includes(e)) };
+}
+
 export function bestOf(sets) {
   let kg = 0, rm = 0, reps = 0, sec = 0, km = 0;
   for (const s of sets) { kg = Math.max(kg, num(s.kg)); rm = Math.max(rm, e1rm(num(s.kg), num(s.reps))); reps = Math.max(reps, num(s.reps)); sec = Math.max(sec, num(s.sec)); km = Math.max(km, num(s.km)); }

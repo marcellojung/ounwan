@@ -3,7 +3,7 @@ import { EXERCISES, LIFT_ROUTINES, STRETCH_ROUTINES } from './data/exercises.js'
 import { autoTitle, num, doneSets, blank, lastSetAt, fmtFull, merge, changes, same, typeOf, AIM } from './calc.js';
 import { isNative, native, syncWorkout } from './native.js';
 
-const fresh = () => ({ v: 1, settings: { bodyKg: 70, rest: 60, sound: true, awake: true, lock: true, call: 2, voice: false, voiceId: '', voiceRate: 1, voicePitch: 1, musicStretch: 'calm', musicLift: '', musicVol: 2, gap: 5, quick: 30, goal: 3, checks: ['workout', 'stretch', 'weight'], lastBackup: 0, backupLater: 0, suggest: true }, routines: structuredClone(LIFT_ROUTINES), stretches: structuredClone(STRETCH_ROUTINES), workouts: [], custom: [], videos: {}, notes: {}, basics: {}, days: {}, habits: [], foods: [], plan: null, given: STRETCH_ROUTINES.map((r) => r.id) });
+const fresh = () => ({ v: 1, settings: { bodyKg: 70, rest: 60, sound: true, quiet: false, awake: true, lock: true, call: 2, voice: false, voiceId: '', voiceRate: 1, voicePitch: 1, musicStretch: 'calm', musicLift: '', musicVol: 2, gap: 5, quick: 30, goal: 3, checks: ['workout', 'stretch', 'weight'], lastBackup: 0, backupLater: 0, suggest: true }, routines: structuredClone(LIFT_ROUTINES), stretches: structuredClone(STRETCH_ROUTINES), workouts: [], custom: [], videos: {}, notes: {}, basics: {}, days: {}, habits: [], foods: [], plan: null, given: STRETCH_ROUTINES.map((r) => r.id) });
 export const S = { ...fresh(), active: null };
 const byId = new Map(EXERCISES.map((e) => [e.id, e]));
 export const getEx = (id) => byId.get(id) || S.custom.find((e) => e.id === id) || { id, name: '삭제된 운동', group: '기타', equip: '', type: 'kg', main: [], sub: [], how: [], avoid: [] };
@@ -163,7 +163,7 @@ export async function wipe() { if (!(await replace(() => Object.assign(S, fresh(
 // ── 운동 진행
 const emptySet = (ex) => (ex.type === 'sec' ? { sec: ex.group === '스트레칭' ? 30 : null } : ex.type === 'cardio' ? { min: null, km: null } : { kg: null, reps: null });
 // 루틴에 정해 둔 세트 수와 횟수(초·분)로 맞춘다. 무게는 지난번 것을 두고, 세트가 모자라면 마지막 세트의 무게를 잇는다.
-const aim = (ex, sets, g) => { if (!g) return sets; const l = typeOf(ex, sets) === ex.type ? sets : [emptySet(ex)]; return Array.from({ length: g.n }, (_, i) => ({ ...(l[i] || l.at(-1)), [AIM[ex.type][0]]: g.v })); };
+const aim = (ex, sets, g) => { if (!g) return sets; const l = typeOf(ex, sets) === ex.type ? sets : [emptySet(ex)]; return Array.from({ length: g.n }, (_, i) => ({ ...(l[i] || l.at(-1)), ...(g.v ? { [AIM[ex.type][0]]: g.v } : {}) })); }; // v가 없으면 세트 수만 맞춘다
 // 지난번에 한 무게·횟수를 그대로 채워 둔다. nth = 같은 종목 가운데 몇 번째인지. 지난번에도 여러 번 했으면 차례끼리 잇고, 모자라면 마지막 것을 쓴다.
 // before = 이 운동을 시작한 때. 옛 기록을 고칠 때 그 뒤에 한 것으로 채우지 않는다. goal = 루틴에 정해 둔 목표.
 export function newItem(exId, source, nth = 0, before = Infinity, goal) {
@@ -173,9 +173,22 @@ export function newItem(exId, source, nth = 0, before = Infinity, goal) {
   const sets = prev?.length ? prev.map(({ kg, reps, sec, min, km }) => JSON.parse(JSON.stringify({ kg, reps, sec, min, km }))) : Array.from({ length: n }, () => emptySet(ex));
   return { ex: exId, sets: aim(ex, sets, goal).map((s) => ({ ...s, done: false })) };
 }
-export function startWorkout({ title = '', items = [], source, goals } = {}) {
-  S.active = { id: uid(), kind: 'lift', title, start: Date.now(), idx: 0, rest: null, items: items.map((id, k) => newItem(id, source && doneSets(source.items[k]), items.slice(0, k).filter((x) => x === id).length, undefined, goals?.[id])) };
+// routine = 시작한 루틴의 id. 하다가 바꾼 운동을 루틴에도 넣을 수 있게 적어 둔다
+export function startWorkout({ title = '', items = [], source, goals, routine } = {}) {
+  S.active = { id: uid(), kind: 'lift', title, ...(routine && { routine }), start: Date.now(), idx: 0, rest: null, items: items.map((id, k) => newItem(id, source && doneSets(source.items[k]), items.slice(0, k).filter((x) => x === id).length, undefined, goals?.[id])) };
   saveActive();
+}
+// 하던 운동을 다른 운동으로 바꾼다. 끝낸 세트는 하던 운동의 기록으로 남기고, 남은 세트 수만큼 새 운동을 잇는다.
+// 새 운동을 한 적이 있으면 그때의 무게와 횟수로, 처음이면 하려던 횟수(초·분)로 채운다.
+export function swapItem(k, to) {
+  const a = S.active, it = a.items[k], done = doneSets(it), left = it.sets.filter((s) => !s.done), known = S.workouts.some((w) => w.start < a.start && w.items.some((i) => i.ex === to && doneSets(i).length));
+  a.items.splice(k, 1, ...(done.length ? [{ ...it, sets: done }] : []), newItem(to, null, 0, a.start, { n: Math.max(1, left.length), v: known ? 0 : num(left[0]?.[AIM[getEx(to).type][0]]) }));
+  a.idx = done.length ? k + 1 : k; saveActive();
+}
+// 루틴에 든 운동을 다른 운동으로 바꾼다. 정해 둔 목표는 재는 것이 같으면(횟수끼리, 초끼리) 이어받는다.
+export function swapIn(r, from, to) {
+  const g = r.goals?.[from]; r.items = r.items.map((i) => (i === from ? to : i)); if (!g) return;
+  r.goals = { ...r.goals }; delete r.goals[from]; if (AIM[getEx(from).type][0] === AIM[getEx(to).type][0]) r.goals[to] = g;
 }
 export function editWorkout(w) { S.active = { ...structuredClone(w), idx: 0, rest: null, editId: w.id }; saveActive(); }
 // 종목이 하나도 없던 운동은 첫 종목을 넣는 지금부터 시간을 잰다.

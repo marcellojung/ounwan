@@ -18,8 +18,10 @@ export function workoutLive(a, getEx) {
   return { ...base, ex: item.ex, name, detail, done, total: sets.length, ...(a.rest && { from: a.rest.end - a.rest.total * 1000, end: a.rest.end, alertTitle: '휴식 끝! 다음 세트', alertBody: `${name} ${detail}` }) };
 }
 
-let last = '', stretching = false;
-function send(state, S) { const s = JSON.stringify([state, S.settings.lock]); if (s === last) return; last = s; if (port) native('live', { state, sound: S.settings.sound }); else showOnLock(S.settings.lock ? state : null); }
+let last = '', stretching = false, now = null;
+// 음성·음악 끄기를 켰으면 웹 앱의 잠금화면 카드도 끈다. 카드를 띄우려면 소리 없는 음원이라도 재생해야 한다
+function send(state, S) { const { lock, sound, quiet } = S.settings, s = JSON.stringify([state, lock, quiet, sound]); now = state; if (s === last) return; last = s; if (port) native('live', { state, sound }); else showOnLock(lock && !quiet ? state : null); }
+export const resync = (S) => send(now, S);
 export const syncWorkout = (S, getEx) => { if (!stretching) send(workoutLive(S.active, getEx), S); };
 // 스트레칭 따라 하기 중에는 그 내용을 대신 보여 준다. state가 null이면 끝.
 export function syncStretch(state, S, getEx) { stretching = !!state; if (state) send(state, S); else syncWorkout(S, getEx); }

@@ -1,14 +1,15 @@
 import { h, fill, icon, iconBtn, keepFocus, sheet, toast, confirmSheet, css } from '../dom.js';
-import { S, getEx, saveActive, save, finishWorkout, record, newItem } from '../store.js';
+import { S, getEx, saveActive, save, finishWorkout, record, newItem, swapItem, swapIn } from '../store.js';
 import { go, swap, back, tickers } from '../app.js';
 import { viewer } from '../body/stage.js';
 import { historyOf, num, kg, clock, setLabel, ago, doneSets, blank, typeOf, totals, autoTitle, nextLoad } from '../calc.js';
 import { stage } from './exercise.js';
 import { pic } from './common.js';
+import { swapSheet } from './swap.js';
 import { beep } from '../sound.js';
 import { busy } from '../call.js';
 import { musicSheet } from './musicpick.js';
-import { canPlay, kindOf } from '../music.js';
+import { kindOf } from '../music.js';
 
 const COLS = { kg: [['kg', 'KG', 'decimal'], ['reps', '렙', 'numeric']], body: [['kg', '추가 KG', 'decimal'], ['reps', '렙', 'numeric']], sec: [['sec', '초', 'numeric']], cardio: [['min', '분', 'decimal'], ['km', 'KM', 'decimal']] };
 const need = { kg: 'reps', body: 'reps', sec: 'sec', cardio: 'min' };
@@ -27,15 +28,23 @@ export function workout() {
   let shut = null, away = false; // shut = 떠 있는 완료 창을 닫는 함수, away = 다른 화면에 있는 동안
   const item = () => a.items[a.idx], exOf = (it) => { const e = getEx(it.ex); return { ...e, type: typeOf(e, it.sets) }; }, ex = () => exOf(item());
 
-  function topbar() { return h('header', { class: 'wtop' }, iconBtn('down', '접어 두기', () => back()), h('div', { class: 'wtime' }, edit ? h('span', {}, '기록 수정') : time), h('div', { class: 'wright' }, !edit && canPlay && a.items.length > 0 && musicBtn(), h('button', { class: 'text-btn hot', onclick: () => finish() }, icon('flag', 20), edit ? '수정 완료' : '운동완료'))); }
-  function musicBtn() { const b = iconBtn('music', '배경 음악', () => musicSheet('lift', mark), 'song-btn'), mark = () => { b.classList.toggle('on', !!kindOf('lift')); }; mark(); return b; }
+  function topbar() { return h('header', { class: 'wtop' }, iconBtn('down', '접어 두기', () => back()), h('div', { class: 'wtime' }, edit ? h('span', {}, '기록 수정') : time), h('div', { class: 'wright' }, !edit && a.items.length > 0 && musicBtn(), h('button', { class: 'text-btn hot', onclick: () => finish() }, icon('flag', 20), edit ? '수정 완료' : '운동완료'))); }
+  function musicBtn() { const b = iconBtn('music', '소리와 음악', () => musicSheet('lift', mark), 'song-btn'), mark = () => { b.classList.toggle('on', !S.settings.quiet && !!kindOf('lift')); b.replaceChildren(icon(S.settings.quiet ? 'mute' : 'music')); }; mark(); return b; }
   function move(i) { if (i < 0 || i >= a.items.length) return; hold = null; a.idx = i; saveActive(); drawAll(); window.scrollTo(0, 0); }
 
   function drawDashes() { keepFocus(dashes, () => dashes.replaceChildren(...a.items.map((it, i) => h('button', { class: `${i === a.idx ? 'on' : ''} ${it.sets.length && it.sets.every((s) => s.done) ? 'done' : ''}`, 'aria-label': `${i + 1}번째 ${getEx(it.ex).name}`, onclick: () => move(i) }, h('i', {}))))); }
   function drawAll() {
     drawDashes(); const e = ex();
-    stageBox.replaceChildren(stage(e, { compact: true }), h('button', { class: 'howto', onclick: () => go('ex/' + e.id) }, icon('info', 18), '자세 보기'));
+    stageBox.replaceChildren(stage(e, { compact: true }), h('button', { class: 'howto', onclick: () => go('ex/' + e.id) }, icon('info', 18), '자세 보기'), ...(edit ? [] : [h('button', { class: 'howto change', onclick: change }, icon('swap', 18), '운동 바꾸기')]));
     drawPanel();
+  }
+  // 기구가 없을 때. 끝낸 세트는 하던 운동에 남고, 남은 세트를 고른 운동으로 한다
+  function change() {
+    const it = item(), e = getEx(it.ex), r = S.routines.find((x) => x.id === a.routine && x.items.includes(e.id)); let also = false;
+    if (it.sets.every((s) => s.done)) return toast('이미 끝낸 운동입니다. 다른 운동은 아래 + 버튼으로 넣어 주세요.');
+    const too = r && h('button', { class: 'switch', role: 'switch', 'aria-checked': 'false', 'aria-label': '루틴에서도 바꾸기', onclick: () => { also = !also; too.classList.toggle('on', also); too.setAttribute('aria-checked', String(also)); } }, h('i', {}));
+    shut?.(); shut = swapSheet(e, { not: [...a.items.map((i) => i.ex), ...(r?.items || [])], onclose: () => { shut = null; }, top: r && h('div', { class: 'set' }, h('div', { class: 'grow' }, h('b', {}, '루틴에서도 바꾸기'), h('p', { class: 'dim small' }, `"${r.name}"에도 바꿔 넣어 다음부터 이 운동으로 시작합니다.`)), too),
+      onpick: (to) => { const k = a.items.indexOf(it); if (S.active !== a || k < 0) return; if (it.sets.includes(hold?.s)) { hold = null; busy(0); } swapItem(k, to.id); if (also) { swapIn(r, e.id, to.id); save(); } drawAll(); window.scrollTo(0, 0); toast(`${to.name}(으)로 바꿨습니다.`); } });
   }
   function drawPanel() {
     const it = item(), e = ex(), past = historyOf(S.workouts.filter((w) => w.id !== a.editId), e.id, a.start).filter((p) => typeOf(getEx(it.ex), p.sets) === e.type), prev = past[0], cols = COLS[e.type];

@@ -39,7 +39,8 @@ const url = (text, p = pack()) => (p && VOICES[text] ? `./js/voice/${p.dir}/${VO
 const file = (u) => { if (!files.has(u)) files.set(u, fetch(u).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => { here.add(u); slow = 0; return b; }).catch((e) => { files.delete(u); throw e; })); return files.get(u); };
 const fetchAll = (list) => { for (const u of list) if (u) file(u).catch(() => {}); };
 // 다음에 할 말을 미리 받아 둔다. 끊겨도 폰 음성으로 이어지므로 오류는 넘긴다.
-export function preload(texts) { if (S.settings.voice) fetchAll(texts.map((t) => url(t))); }
+export const voiceOn = () => S.settings.voice && !S.settings.quiet;
+export function preload(texts) { if (voiceOn()) fetchAll(texts.map((t) => url(t))); }
 export const preloadAll = (text) => fetchAll(AI.map((p) => url(text, p))); // 목소리를 고르는 동안 바로 들을 수 있게 모든 목소리로 받아 둔다
 async function decode(ctx, u, rate) {
   const key = `${rate} ${u}`; if (bufs.has(key)) return bufs.get(key);
@@ -84,7 +85,7 @@ export const talking = () => !!now || queue.length > 0;
 export function hush() { queue = []; const j = now; now = null; j?.stop(); duck(false); }
 // 하던 말을 멈추고 새로 말한다. after를 켜면 하던 말이 끝난 뒤에 잇는다. fail을 주면 AI 목소리를 못 받았을 때 폰 목소리로 바꾸지 않고 fail을 부른다(목소리를 고르며 들어 볼 때).
 export function say(texts, { after = false, fail } = {}) {
-  if (!S.settings.voice) return;
+  if (!voiceOn()) return;
   if (!after) hush();
   queue.push(...[texts].flat().filter(Boolean).map((text) => ({ text, fail }))); run();
 }

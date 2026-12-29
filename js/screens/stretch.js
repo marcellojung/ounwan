@@ -7,9 +7,10 @@ import { MOTIONS } from '../body/motions.js';
 import { viewer } from '../body/stage.js';
 import { stage } from './exercise.js';
 import { pic, seg, chips, stepper } from './common.js';
-import { say, hush, talking, preload, secs, voiceNow } from '../voice.js';
+import { say, hush, talking, preload, secs, voiceNow, voiceOn } from '../voice.js';
 import { pickSheet } from './voicepick.js';
 import { musicPart } from './musicpick.js';
+import { setQuiet } from '../quiet.js';
 import { hold as holdMusic, onTrack } from '../music.js';
 import { SAY, intro, cues } from '../coach.js';
 import { beep } from '../sound.js';
@@ -125,15 +126,15 @@ export function play(id) {
     plan.shift(); said.add(c.say); line = c.show ? c.say : null; say(c.say); // 남은 시간을 알리는 말은 되풀이하지 않는다
   }
   const timeBtn = h('button', { class: 'timebtn', onclick: () => { if (asking) return; asking = true; const was = paused; pause(true); sheet('시간 조절', (close) => [...times(r.sec, (v) => { r.sec = v; if (id === 'quick') S.settings.quick = v; if (phase === 'hold') retime(v); }, () => { if (phase === 'ready') retime(gap()); drawTime(); }), h('button', { class: 'btn primary big', onclick: close }, was ? '확인' : '이어서 하기')], { onclose: () => { asking = false; if (!over) pause(was); } }); } });
-  const drawTime = () => { timeBtn.replaceChildren('동작 ', h('span', { class: 'num' }, `${r.sec}초`), ' · 인터벌 ', h('span', { class: 'num' }, `${gap()}초`), ' 조절'); }, voiceBtn = h('button', { class: 'timebtn', onclick: () => { if (asking) return; asking = true; const was = paused; pause(true); holdMusic(false); pickSheet(drawTalk, { live: true, top: musicPart('stretch'), onclose: () => { asking = false; onTrack(null); if (over) return; hush(); if (S.settings.voice) load(); if (phase === 'ready') hello(); pause(was); } }); } }), info = h('div', { class: 'pinfo' }, name, side, ring, cue, next, h('div', { class: 'timebtns' }, timeBtn, voiceBtn));
+  const drawTime = () => { timeBtn.replaceChildren('동작 ', h('span', { class: 'num' }, `${r.sec}초`), ' · 인터벌 ', h('span', { class: 'num' }, `${gap()}초`), ' 조절'); }, voiceBtn = h('button', { class: 'timebtn', onclick: () => { if (asking) return; asking = true; const was = paused; pause(true); holdMusic(false); pickSheet(drawTalk, { live: true, top: (after) => musicPart('stretch', after), onclose: () => { asking = false; onTrack(null); if (over) return; hush(); if (S.settings.voice) load(); if (phase === 'ready') hello(); pause(was); } }); } }), info = h('div', { class: 'pinfo' }, name, side, ring, cue, next, h('div', { class: 'timebtns' }, timeBtn, voiceBtn));
   // 지금 하고 있는 동작에도 바로 적용한다. 이미 지난 시간은 그대로 둔다.
   function retime(s) {
     if (s === want) return; want = s; fit(); if (phase === 'hold') setPlan(); else hello(); paint();
   }
-  const talk = h('button', { class: 'text-btn', 'aria-pressed': String(!!S.settings.voice), onclick: () => { S.settings.voice = !S.settings.voice; save(); drawTalk(); if (S.settings.voice) { load(); if (!paused) say(line); } else hush(); } }, voiceText());
-  function voiceText() { return S.settings.voice ? '음성 켜짐' : '음성 꺼짐'; }
+  const talk = h('button', { class: 'text-btn', 'aria-pressed': String(voiceOn()), onclick: () => { if (S.settings.quiet) { setQuiet(false); S.settings.voice = true; } else S.settings.voice = !S.settings.voice; save(); drawTalk(); if (S.settings.voice) { load(); if (!paused) say(line); } else hush(); } }, voiceText());
+  function voiceText() { return voiceOn() ? '음성 켜짐' : '음성 꺼짐'; }
   // 따라 하는 도중에 목소리를 바꾼다. 닫으면 하던 말을 새 목소리로 다시 한다.
-  function drawTalk() { talk.setAttribute('aria-pressed', String(S.settings.voice)); talk.textContent = voiceText(); voiceBtn.textContent = '목소리 · 음악'; voiceBtn.setAttribute('aria-label', `목소리와 음악 바꾸기, 목소리는 지금은 ${S.settings.voice ? voiceNow()?.name || '없음' : '꺼짐'}`); }
+  function drawTalk() { talk.setAttribute('aria-pressed', String(voiceOn())); talk.textContent = voiceText(); voiceBtn.textContent = '목소리 · 음악'; voiceBtn.setAttribute('aria-label', `목소리와 음악 바꾸기, 목소리는 지금은 ${voiceOn() ? voiceNow()?.name || '없음' : '꺼짐'}`); }
   function show() {
     const s = list[i]; begin('ready', gap()); said.clear(); cue.textContent = s.e.how.slice(0, -1).join(' '); hello(); if (paused) hush(); else say(line);
     box.replaceChildren(stage(s.e)); viewer().canvas.style.transform = s.side === 2 ? 'scaleX(-1)' : ''; viewer().playing = !paused;

@@ -41,7 +41,7 @@ export function home() {
     h('div', { class: 'cards' }, S.routines.map((r) => { const last = lastDone(r.items); return h('article', { class: 'card routine' },
       h('button', { class: 'card-main', onclick: () => routineSheet(r) }, h('div', { class: 'row' }, h('h3', {}, r.name), h('span', { class: 'dim small' }, last ? ago(last.start) : '아직 안 함')),
         h('div', { class: 'pics' }, r.items.slice(0, 5).map((i) => pic(getEx(i), 's')), r.items.length > 5 && h('span', { class: 'dim num' }, `+${r.items.length - 5}`))),
-      h('button', { class: 'btn soft', 'aria-label': `${r.name} 시작`, onclick: () => begin({ items: r.items, goals: r.goals }) }, '시작')); })),
+      h('button', { class: 'btn soft', 'aria-label': `${r.name} 시작`, onclick: () => begin({ items: r.items, goals: r.goals, routine: r.id }) }, '시작')); })),
     checklist(begin),
     h('section', { class: 'mapcard' }, maps(heat), h('div', { class: 'mapcap' }, h('b', {}, '최근 7일 자극 부위'), h('p', { class: 'dim' }, recent.length ? (missing.length ? `쉬고 있는 부위: ${missing.slice(0, 4).join(', ')}` : '큰 근육을 고르게 썼습니다.') : '운동을 기록하면 쓴 근육이 붉게 표시됩니다.')), h('button', { class: 'btn', onclick: () => go('recover') }, worn.length ? `회복 중: ${worn.slice(0, 3).join(', ')}` : '근육 회복 보기', icon('right', 18))),
     S.workouts[0] && [h('div', { class: 'sec-head' }, h('h2', {}, '최근 기록'), h('button', { class: 'text-btn', onclick: () => go('history') }, '모두 보기')), h('div', { class: 'cards' }, S.workouts.slice(0, 3).map(workoutCard))]);
@@ -54,5 +54,5 @@ export function workoutCard(w) {
 }
 function routineSheet(r) {
   sheet(r.name, (close) => [h('ul', { class: 'plain' }, r.items.map((i) => { const ex = getEx(i); return h('li', { class: 'xrow' }, pic(ex, 's'), h('b', { class: 'grow' }, ex.name), h('span', { class: 'dim small num' }, aimText(ex, r.goals?.[i]) || ex.equip)); })),
-    h('div', { class: 'row2' }, h('button', { class: 'btn', onclick: () => { close(); go('routine/' + r.id); } }, icon('edit', 20), '수정'), h('button', { class: 'btn primary', onclick: () => { close(); begin({ items: r.items, goals: r.goals }); } }, '이 루틴으로 시작'))]);
+    h('div', { class: 'row2' }, h('button', { class: 'btn', onclick: () => { close(); go('routine/' + r.id); } }, icon('edit', 20), '수정'), h('button', { class: 'btn primary', onclick: () => { close(); begin({ items: r.items, goals: r.goals, routine: r.id }); } }, '이 루틴으로 시작'))]);
 }

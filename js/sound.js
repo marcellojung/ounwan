@@ -1,16 +1,19 @@
 // 휴식 종료음과 화면 켜짐 유지. 아이폰은 첫 터치 이후에만 소리를 허용한다.
 import { S } from './store.js';
 import { isNative, native } from './native.js';
-import { resumeLock } from './nowplaying.js';
+import { resumeLock, session, video, music as card } from './nowplaying.js';
 let ctx;
 export const audio = () => ctx; // 음성 안내도 같은 통로로 낸다
+card.lost = () => ctx?.state === 'interrupted'; // 잠금화면에서 멈춰 둔 사이에 다른 앱이 음악을 틀었어도 안다
 export function unlock() {
+  if (S.settings.quiet && !S.settings.sound) return; // 낼 소리가 하나도 없으면 소리 통로를 열지 않는다
   resumeLock();
+  if (!video() && navigator.audioSession?.type !== 'playback') session('transient'); // 알림음만 낼 때는 다른 앱의 음악이나 유튜브와 섞여 나오게 한다
   if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); return; }
   const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
-  try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'transient'; } catch { /* 지원 안 함 */ }
   ctx = new A();
 }
+export const still = () => { ctx?.suspend?.().catch(() => {}); };
 export function beep(kind = 'end') {
   if (isNative && kind !== 'tick') native('vibrate');
   if (!S.settings.sound || !ctx) return;
