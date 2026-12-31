@@ -40,7 +40,7 @@ export const BASICS = [
   [{ n: '무릎이 안으로 모임', t: '무릎 안쪽 인대에 힘이 쏠립니다.', fix: '발로 바닥을 양옆으로 찢는다는 느낌으로 무릎을 밖으로 밉니다.', view: [6, 8], look: 'knees', mark: 'knees', m: alter(squat, {}, { l: { n: [-0.07, 0, 1] } }) },
     { n: '등이 둥글게 말림', t: '허리 디스크 앞쪽이 눌립니다.', fix: '가슴을 들고 배에 힘을 준 채, 등이 말리기 직전까지만 내려갑니다.', view: [88, 6], mark: 'spine', m: alter(squat, {}, { pr: [10, 0, 0], sp: [58, 0, 0], nk: [-26, 0, 0], p: [0, 0.48, -0.2] }) },
     { n: '뒤꿈치가 들림', t: '무게가 앞으로 쏠려 무릎에 부담이 갑니다.', fix: '엉덩이를 먼저 뒤로 보내고, 발목이 뻣뻣하면 뒤꿈치 밑에 얇은 판을 받칩니다.', view: [84, 6], look: 'feet', mark: 'feet knees', m: alter(squat, {}, { p: [0, 0.54, -0.1], pr: [20, 0, 0], l: { k: [0.16, 0.15, -0.05], ft: 32 } }) }],
-  { reps: 10 }, ['squat', 'legPress', 'legExt']),
+  { reps: 10 }, ['squat', 'legPress', 'legExt', 'bwSquat', 'wallSit']),
 
   L('brace', '코어 브레이싱', 'abs obliques', 'glutes lowerBack', '배를 단단하게 만들어 허리를 지키는 힘입니다. 모든 운동 전에 먼저 합니다.', brace, [
     { t: '팔꿈치를 어깨 바로 아래에 두고 엎드립니다.', at: 0, view: [70, 8], look: 'elbows', mark: 'arms' },
@@ -50,7 +50,7 @@ export const BASICS = [
   [{ n: '허리가 꺼짐', t: '배 힘이 빠져 허리뼈가 눌립니다.', fix: '꼬리뼈를 살짝 말고 엉덩이를 조입니다. 자세가 무너지면 시간을 줄입니다.', view: [86, 5], mark: 'line', m: settle(brace, { pr: [103, 0, 0], sp: [-34, 0, 0], nk: [4, 0, 0], l: { n: [0, -0.3, 1] } }) },
     { n: '엉덩이가 솟음', t: '코어 대신 어깨로 버티게 됩니다.', fix: '엉덩이를 어깨와 발목을 잇는 선까지 내립니다.', view: [86, 5], mark: 'line', m: settle(brace, { pr: [112, 0, 0], sp: [6, 0, 0], nk: [-30, 0, 0], l: { k: [0.08, 0.14, -0.74], ft: 60 } }) },
     { n: '고개를 떨굼', t: '목뼈가 꺾여 목과 어깨가 뻐근해집니다.', fix: '턱을 살짝 당기고 두 손 사이 바닥을 봅니다.', view: [84, 6], look: 'head', mark: 'neck', m: alter(brace, { nk: [42, 0, 0] }) }],
-  { sec: 20 }, ['plank', 'crunch', 'legRaise', 'cBug']),
+  { sec: 20 }, ['plank', 'crunch', 'legRaise', 'cBug', 'sidePlank', 'climber', 'floorRaise']),
 
   L('hinge', '힙 힌지', 'hamstrings glutes', 'lowerBack', '허리가 아니라 엉덩이를 접어 숙이는 법입니다. 물건을 들 때마다 씁니다.', hinge, [
     { t: '발을 골반너비로 벌리고 무릎은 살짝만 풀어 둡니다.', at: 0, view: [60, 10], mark: 'knees' },
@@ -60,7 +60,7 @@ export const BASICS = [
   [{ n: '허리로 숙임', t: '등이 말리면 허리뼈가 무게를 다 받습니다.', fix: '가슴을 펴고 엉덩이를 더 뒤로 보냅니다.', view: [88, 6], mark: 'spine', m: alter(hinge, {}, { p: [0, 0.93, -0.06], pr: [16, 0, 0], sp: [82, 0, 0], nk: [14, 0, 0] }) },
     { n: '무릎을 너무 굽힘', t: '스쿼트가 되어 허벅지 뒤쪽을 쓰지 못합니다.', fix: '정강이를 세워 두고 무릎 각도를 처음 그대로 지킵니다.', view: [86, 6], look: 'knees', mark: 'knees', m: alter(hinge, {}, { p: [0, 0.6, -0.27], pr: [44, 0, 0], l: { n: [0.15, 0, 1] } }) },
     { n: '고개를 젖힘', t: '목뼈가 꺾여 목이 아픕니다.', fix: '시선을 발 앞 1~2미터 바닥에 두어 목을 등과 한 줄로 만듭니다.', view: [84, 6], look: 'head', mark: 'neck', m: alter(hinge, {}, { nk: [-72, 0, 0] }) }],
-  { reps: 10 }, ['rdl', 'deadlift', 'hipThrust', 'backExt', 'cBridge', 'barRow']),
+  { reps: 10 }, ['rdl', 'deadlift', 'hipThrust', 'backExt', 'cBridge', 'floorBridge', 'barRow']),
 
   L('push', '앞으로 밀기', 'chest', 'triceps shoulders abs', '팔굽혀펴기와 벤치 프레스의 바탕입니다.', push, [
     { t: '손을 어깨보다 조금 넓게 짚고 손목 바로 위에 어깨를 둡니다.', at: 0, view: [20, 12], look: 'elbows', mark: 'arms' },
@@ -70,7 +70,7 @@ export const BASICS = [
   [{ n: '팔꿈치를 옆으로 벌림', t: '어깨 앞쪽이 집혀 아플 수 있습니다.', fix: '팔과 몸통이 T자가 아니라 화살표 모양이 되게 합니다.', view: [172, 62], mark: 'arms', m: alter(push, { p: [0, MOTIONS.pushup.A.p[1] - 0.035, MOTIONS.pushup.A.p[2] + 0.005], pr: [MOTIONS.pushup.A.pr[0] + 2.4, 0, 0], a: { h: [0.35, 0.042, 0.38], e: [1, 0.2, 0.9] } }, { a: { h: [0.35, 0.042, 0.38], e: [1, 0.4, 0.9] } }) },
     { n: '허리가 처짐', t: '가슴보다 배가 먼저 닿고 허리가 눌립니다.', fix: '배와 엉덩이를 조입니다. 힘들면 무릎을 대고 합니다.', view: [84, 6], mark: 'line', m: settle(push, { pr: [96, 0, 0], sp: [-44, 0, 0], nk: [4, 0, 0] }, { pr: [99, 0, 0], sp: [-30, 0, 0] }) },
     { n: '고개만 내려감', t: '가슴은 그대로인데 머리만 숙여 목이 앞으로 빠집니다.', fix: '뒤통수, 등, 엉덩이를 한 줄로 두고 가슴부터 내립니다.', view: [84, 6], look: 'head', mark: 'neck', m: { ...push, A: pose(push.A, { nk: [30, 0, 0] }), B: pose(push.A, { nk: [48, 0, 0] }) } }],
-  { reps: 8 }, ['pushup', 'benchBar', 'benchDb', 'inclineBar', 'inclineDb', 'machPress', 'machIncline', 'machDecline', 'dips']),
+  { reps: 8 }, ['pushup', 'benchBar', 'benchDb', 'inclineBar', 'inclineDb', 'machPress', 'machIncline', 'machDecline', 'dips', 'kneePush', 'widePush', 'diaPush']),
 
   L('press', '머리 위로 밀기', 'shoulders', 'triceps traps abs', '물건을 선반에 올리는 동작입니다. 어깨와 갈비뼈의 자리가 중요합니다.', press, [
     { t: '손목을 팔꿈치 바로 위에 세우고, 덤벨을 어깨 옆에 둡니다.', at: 0, view: [12, 6], look: 'shoulders', mark: 'arms' },

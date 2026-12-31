@@ -2,7 +2,7 @@
 import { h, fill, css } from '../dom.js';
 import { S, getEx, save } from '../store.js';
 import { refresh } from '../app.js';
-import { startOfWeek, startOfDay, addDays, fmtDate, historyOf, kg, DAY } from '../calc.js';
+import { startOfWeek, startOfDay, addDays, fmtDate, historyOf, kg, inUnit, unitOf, DAY } from '../calc.js';
 import { weeks, streak, setsBy } from '../health.js';
 import { MUSCLE_KO } from '../data/exercises.js';
 import { chips, seg } from './common.js';
@@ -17,7 +17,7 @@ export function stats() {
   // 근력: 무게를 두 번 이상 기록한 운동 가운데 자주 한 순서
   const cnt = {}; for (const w of S.workouts) for (const i of w.items) if (getEx(i.ex).type === 'kg') cnt[i.ex] = (cnt[i.ex] || 0) + 1;
   const lifts = Object.keys(cnt).filter((id) => cnt[id] > 1).sort((a, b) => cnt[b] - cnt[a]).slice(0, 8); if (!lifts.includes(lift)) lift = lifts[0];
-  const pw = h('div', { class: 'col' }), drawPw = () => { const pts = historyOf(S.workouts, lift).filter((p) => p.rm > 0).slice(0, 40).reverse().map((p) => ({ t: p.start, v: p.rm })), names = lifts.map((i) => getEx(i).name), up = pts.length > 1 ? pts.at(-1).v - pts[0].v : 0, x = pw.querySelector('.chips')?.scrollLeft || 0; fill(pw, chips(names, getEx(lift).name, (v) => { lift = lifts[names.indexOf(v)]; drawPw(); }), lineChart({ title: '예상 1RM', unit: 'kg', f: Math.round, pts }) || h('p', { class: 'dim' }, '두 번 이상 하면 그래프가 생깁니다.'), pts.length > 1 && h('p', { class: 'dim small' }, Math.abs(up) < 0.5 ? '처음과 비슷합니다.' : `처음보다 ${kg(Math.abs(up))}kg ${up > 0 ? '늘었습니다.' : '줄었습니다.'}`)); pw.querySelector('.chips').scrollLeft = x; };
+  const pw = h('div', { class: 'col' }), drawPw = () => { const e = getEx(lift), pts = historyOf(S.workouts, lift).filter((p) => p.rm > 0).slice(0, 40).reverse().map((p) => ({ t: p.start, v: inUnit(e, p.rm) })), names = lifts.map((i) => getEx(i).name), up = pts.length > 1 ? pts.at(-1).v - pts[0].v : 0, x = pw.querySelector('.chips')?.scrollLeft || 0; fill(pw, chips(names, getEx(lift).name, (v) => { lift = lifts[names.indexOf(v)]; drawPw(); }), lineChart({ title: '예상 1RM', unit: unitOf(e), f: Math.round, pts }) || h('p', { class: 'dim' }, '두 번 이상 하면 그래프가 생깁니다.'), pts.length > 1 && h('p', { class: 'dim small' }, Math.abs(up) < 0.5 ? '처음과 비슷합니다.' : `처음보다 ${kg(Math.abs(up))}${unitOf(e)} ${up > 0 ? '늘었습니다.' : '줄었습니다.'}`)); pw.querySelector('.chips').scrollLeft = x; };
   if (lifts.length) drawPw();
   const body = Object.entries(S.days).filter(([, d]) => d.kg).map(([k, d]) => ({ t: new Date(k + 'T00:00').getTime(), v: d.kg })).sort((a, b) => a.t - b.t).slice(-60);
   const goalSeg = seg([2, 3, 4, 5, 6].map((v) => [v, `${v}일`]), S.settings.goal, (v) => { S.settings.goal = v; save(); refresh(); }); // 달성률, 이어진 주, 그래프도 함께 바뀐다

@@ -7,6 +7,7 @@ import { art } from './nowplaying.js';
 import { onScreen, kick } from './music.js';
 import { artFor } from './lockart.js';
 import { startUpdates } from './update.js';
+import { coachTick, restOver } from './liftcoach.js';
 import { callTick } from './call.js';
 import { home } from './screens/home.js';
 import { library, pick } from './screens/library.js';
@@ -61,10 +62,10 @@ function mini() {
 export const tickers = new Set();
 setInterval(() => {
   const a = S.active, now = Date.now();
-  if (a?.rest && now >= a.rest.end) { const late = now - a.rest.end > 4000; a.rest = null; saveActive(); if (!late) beep('end'); document.body.classList.remove('flash'); void document.body.offsetWidth; document.body.classList.add('flash'); if (!cur.startsWith('#/workout')) toast('휴식 끝! 다음 세트를 시작하세요.'); }
+  if (a?.rest && now >= a.rest.end) { const r = a.rest, late = now - r.end > 4000; a.rest = null; saveActive(); if (!late) { beep('end'); restOver(r); } document.body.classList.remove('flash'); void document.body.offsetWidth; document.body.classList.add('flash'); if (!cur.startsWith('#/workout')) toast('휴식 끝! 다음 세트를 시작하세요.'); }
   const m = document.getElementById('mini-time'); if (m && a) m.textContent = a.editId ? '' : a.rest ? `휴식 ${clock(Math.ceil((a.rest.end - now) / 1000))}` : clock((now - a.start) / 1000);
   for (const f of tickers) f(now);
-  callTick(now);
+  callTick(now); coachTick(now);
   if (drawn && drawn !== startOfDay(now) && /^(#\/home)?$/.test(cur) && !document.querySelector('.sheet-wrap')) refresh(); // 켜 둔 채 자정을 넘기면 오늘 화면으로 바꾼다
 }, 250);
 

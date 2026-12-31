@@ -9,17 +9,18 @@ import { viewer } from '../body/stage.js';
 import { draft } from './settings.js';
 
 const st = { group: '전체', q: '' };
+const HOME = '집에서'; // 기구 없이 하는 운동만 보기
 const norm = (s) => s.toLowerCase().replace(/\s/g, '');
 
 // tools가 있으면 운동 부위 대신 스트레칭 도구(맨몸, 폼롤러, 밴드)와 부위(목·어깨, 상체, 하체, 전신)로 나눈다.
 function list(groups, onpick, picked, state, tools) {
   const box = h('div', { class: 'xlist' }), bar = h('div', { class: 'sticky' });
   const draw = () => {
-    const q = norm(state.q), hit = allExercises().filter((e) => groups.includes(e.group) && (q || state.group === '전체' || (tools ? e.equip === state.group || inZone(e, state.group) : e.group === state.group)) && (!q || norm(e.name + e.equip + e.group).includes(q)));
+    const q = norm(state.q), hit = allExercises().filter((e) => groups.includes(e.group) && (q || state.group === '전체' || (tools ? e.equip === state.group || inZone(e, state.group) : state.group === HOME ? e.home : e.group === state.group)) && (!q || norm(e.name + e.equip + e.group).includes(q)));
     box.replaceChildren(...(hit.length ? hit.map((e) => { const n = picked?.indexOf(e.id) ?? -1; return h('button', { class: `xrow ${n >= 0 ? 'on' : ''}`, 'data-id': e.id, 'aria-pressed': picked ? String(n >= 0) : undefined, onclick: () => { onpick(e); if (picked) draw(); } }, pic(e), h('div', { class: 'grow' }, h('b', {}, e.name), h('span', { class: 'dim small' }, [e.group, e.equip, lastText(e)].filter(Boolean).join(' · '))), picked ? h('i', { class: 'pickmark num' }, n >= 0 ? n + 1 : icon('plus', 18)) : icon('right', 18)); }) : [h('p', { class: 'empty dim' }, `"${state.q}"에 맞는 운동이 없습니다. 아래에서 직접 추가할 수 있어요.`)]));
     bar.querySelector('.chips')?.replaceWith(mkChips());
   };
-  const show = (g) => { state.group = g; state.q = ''; bar.querySelector('input').value = ''; draw(); window.scrollTo(0, 0); }, mkChips = () => chips(['전체', ...(tools || groups)], state.q ? '전체' : state.group, show);
+  const show = (g) => { state.group = g; state.q = ''; bar.querySelector('input').value = ''; draw(); window.scrollTo(0, 0); }, mkChips = () => chips(['전체', ...(tools || [HOME, ...groups])], state.q ? '전체' : state.group, show);
   // 방금 추가한 운동은 목록 맨 위에 보인다. 걸러져 있으면 전체로 바꾸고, 이 목록에 없는 부위면 어디에 넣었는지 알린다.
   const added = (e) => { if (!groups.includes(e.group)) return toast('스트레칭 탭의 "동작 모두 보기"에 넣었습니다.'); draw(); if (!box.querySelector(`[data-id="${e.id}"]`)) show('전체'); window.scrollTo(0, 0); };
   bar.append(h('label', { class: 'search' }, icon('search', 20), h('input', { type: 'search', placeholder: '운동 이름 검색', value: state.q, autocomplete: 'off', oninput: (e) => { state.q = e.target.value; draw(); } })), mkChips());

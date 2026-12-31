@@ -1,12 +1,13 @@
 // 모든 데이터는 이 폰 안(IndexedDB)에만 저장한다.
 import { EXERCISES, LIFT_ROUTINES, STRETCH_ROUTINES } from './data/exercises.js';
-import { autoTitle, num, doneSets, blank, lastSetAt, fmtFull, merge, changes, same, typeOf, AIM } from './calc.js';
+import { autoTitle, num, doneSets, blank, lastSetAt, fmtFull, merge, changes, same, typeOf, AIM, toUnit, toKg } from './calc.js';
 import { isNative, native, syncWorkout } from './native.js';
 
-const fresh = () => ({ v: 1, settings: { bodyKg: 70, rest: 60, sound: true, quiet: false, awake: true, lock: true, call: 2, voice: false, voiceId: '', voiceRate: 1, voicePitch: 1, musicStretch: 'calm', musicLift: '', musicVol: 2, gap: 5, quick: 30, goal: 3, checks: ['workout', 'stretch', 'weight'], lastBackup: 0, backupLater: 0, suggest: true }, routines: structuredClone(LIFT_ROUTINES), stretches: structuredClone(STRETCH_ROUTINES), workouts: [], custom: [], videos: {}, notes: {}, basics: {}, days: {}, habits: [], foods: [], plan: null, given: STRETCH_ROUTINES.map((r) => r.id) });
+const fresh = () => ({ v: 1, settings: { bodyKg: 70, rest: 60, sound: true, quiet: false, awake: true, lock: true, call: 2, voice: false, voiceLift: false, voiceId: '', voiceRate: 1, voicePitch: 1, musicStretch: 'calm', musicLift: '', musicVol: 2, gap: 5, quick: 30, goal: 3, checks: ['workout', 'stretch', 'weight'], lastBackup: 0, backupLater: 0, suggest: true }, routines: structuredClone(LIFT_ROUTINES), stretches: structuredClone(STRETCH_ROUTINES), workouts: [], custom: [], videos: {}, notes: {}, units: {}, basics: {}, days: {}, habits: [], foods: [], plan: null, given: [...LIFT_ROUTINES, ...STRETCH_ROUTINES].map((r) => r.id) });
 export const S = { ...fresh(), active: null };
 const byId = new Map(EXERCISES.map((e) => [e.id, e]));
-export const getEx = (id) => byId.get(id) || S.custom.find((e) => e.id === id) || { id, name: '삭제된 운동', group: '기타', equip: '', type: 'kg', main: [], sub: [], how: [], avoid: [] };
+const find = (id) => byId.get(id) || S.custom.find((e) => e.id === id) || { id, name: '삭제된 운동', group: '기타', equip: '', type: 'kg', main: [], sub: [], how: [], avoid: [] };
+export const getEx = (id) => { const e = find(id); return S.units[id] === 'lb' ? { ...e, unit: 'lb' } : e; }; // S.units = lb로 적는 운동
 export const allExercises = () => [...S.custom, ...EXERCISES];
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
@@ -108,12 +109,13 @@ export async function pull(mine) {
 const LISTS = ['main', 'sub', 'how', 'avoid']; // 운동마다 있어야 하는 목록
 function adopt(data) {
   const f = fresh();
-  Object.assign(S, f, data, { settings: { ...f.settings, ...(data.settings || {}) } });
-  S.workouts.sort(newest);
+  Object.assign(S, f, data, { settings: { ...f.settings, voiceLift: !!data.settings?.voice, ...(data.settings || {}) } });
+  S.workouts.sort(newest); // voiceLift가 생기기 전의 기록이면 스트레칭 음성을 켜 둔 사람에게만 켠다
   // 전에는 직접 추가한 스트레칭도 무게로 적게 되어 있었다. 횟수나 분으로 적은 적이 없으면 초로 바꾼다.
   for (const e of S.custom) { for (const k of LISTS) e[k] ||= []; if (e.group === '스트레칭' && !S.workouts.some((w) => w.items?.some((i) => i.ex === e.id && i.sets?.some((s) => s?.reps || s?.min)))) e.type = 'sec'; }
-  // 나중에 추가된 기본 스트레칭 루틴은 한 번만 넣어 준다. 지운 것은 다시 넣지 않는다.
-  const given = data.given || ['s-upper', 's-lower', 's-full'];
+  // 나중에 추가된 기본 루틴은 한 번만 넣어 준다. 지운 것은 다시 넣지 않는다. 처음 네 개의 운동 루틴은 전부터 있던 것이다.
+  const given = [...(data.given || ['s-upper', 's-lower', 's-full']), 'r-push', 'r-pull', 'r-legs', 'r-shoulder'];
+  S.routines.push(...structuredClone(LIFT_ROUTINES.filter((r) => !given.includes(r.id) && !S.routines.some((x) => x.id === r.id))));
   S.stretches.push(...structuredClone(STRETCH_ROUTINES.filter((r) => !given.includes(r.id) && !S.stretches.some((x) => x.id === r.id))));
   S.given = f.given;
 }
@@ -136,7 +138,7 @@ export function backupText() {
 // 앱이 읽다가 멈출 만한 곳을 찾아 이름을 돌려준다.
 const obj = (o) => !!o && typeof o === 'object' && !Array.isArray(o), str = (s) => typeof s === 'string', list = (l, ok) => Array.isArray(l) && l.every((x) => ok(x)), each = (o, ok) => obj(o) && Object.values(o).every(ok), routine = (r) => obj(r) && list(r.items, str) && (r.goals === undefined || each(r.goals, (g) => obj(g) && Number.isInteger(g.n) && g.n > 0 && g.n <= 50 && Number.isFinite(g.v)));
 const PARTS = { routines: ['루틴', (v) => list(v, routine)], stretches: ['스트레칭 루틴', (v) => list(v, routine)], given: ['스트레칭 루틴', (v) => list(v, str)], quick: ['빠른 스트레칭', routine], custom: ['직접 추가한 운동', (v) => list(v, (e) => str(e?.id) && str(e.name) && LISTS.every((k) => e[k] === undefined || list(e[k], str)))],
-  days: ['매일 체크', (v) => each(v, obj)], habits: ['습관', (v) => list(v, obj)], plan: ['계획', (v) => v === null || (obj(v) && list(v.days, Number.isFinite) && (v.own === undefined || each(v.own, str)))], settings: ['설정', (v) => obj(v) && (v.checks === undefined || list(v.checks, str))], videos: ['저장한 영상', obj], notes: ['메모', obj], basics: ['기본기', obj] };
+  days: ['매일 체크', (v) => each(v, obj)], habits: ['습관', (v) => list(v, obj)], plan: ['계획', (v) => v === null || (obj(v) && list(v.days, Number.isFinite) && (v.own === undefined || each(v.own, str)))], settings: ['설정', (v) => obj(v) && (v.checks === undefined || list(v.checks, str))], videos: ['저장한 영상', obj], notes: ['메모', obj], units: ['무게 단위', obj], basics: ['기본기', obj] };
 function broken(d) {
   const n = d.workouts.findIndex((w) => !Number.isFinite(w?.start) || !Number.isFinite(w.end) || !list(w.items, (i) => str(i?.ex) && list(i.sets, obj)));
   if (n >= 0) return `${Number.isFinite(d.workouts[n]?.start) ? fmtFull(d.workouts[n].start) : `${n + 1}번째`} 운동 기록`;
@@ -184,6 +186,13 @@ export function swapItem(k, to) {
   const a = S.active, it = a.items[k], done = doneSets(it), left = it.sets.filter((s) => !s.done), known = S.workouts.some((w) => w.start < a.start && w.items.some((i) => i.ex === to && doneSets(i).length));
   a.items.splice(k, 1, ...(done.length ? [{ ...it, sets: done }] : []), newItem(to, null, 0, a.start, { n: Math.max(1, left.length), v: known ? 0 : num(left[0]?.[AIM[getEx(to).type][0]]) }));
   a.idx = done.length ? k + 1 : k; saveActive();
+}
+// 운동의 무게 단위를 바꾼다. 저장한 무게는 kg이라 단위만 바꾸면 환산되어 보인다.
+// keep = 적어 둔 숫자를 그대로 둔다. lb 숫자를 kg 칸에 적어 왔을 때이고, 지난 기록과 하던 운동의 무게를 함께 고친다.
+export function setUnit(id, unit, keep) {
+  const was = getEx(id); if (unit === 'lb') S.units[id] = 'lb'; else delete S.units[id]; const now = getEx(id), a = S.active;
+  if (keep) for (const it of [...S.workouts, ...(a ? [a] : [])].flatMap((w) => w.items)) if (it.ex === id) { for (const s of it.sets) { if (num(s.kg)) s.kg = toKg(now, toUnit(was, s.kg)); if (it.up?.k === 'kg') delete s.was; } if (it.up?.k === 'kg') delete it.up; }
+  if (a) saveActive(); save();
 }
 // 루틴에 든 운동을 다른 운동으로 바꾼다. 정해 둔 목표는 재는 것이 같으면(횟수끼리, 초끼리) 이어받는다.
 export function swapIn(r, from, to) {

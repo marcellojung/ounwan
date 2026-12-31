@@ -3,8 +3,8 @@ import { thumb, bodyMap } from '../body/stage.js';
 import { MOTIONS } from '../body/motions.js';
 import { MUSCLE_KO } from '../data/exercises.js';
 import { back } from '../app.js';
-import { S } from '../store.js';
-import { historyOf, kg, num, typeOf } from '../calc.js';
+import { S, getEx } from '../store.js';
+import { historyOf, load, num, typeOf } from '../calc.js';
 
 export const has3d = (ex) => !!MOTIONS[ex.id];
 export const heatFor = (ex) => ({ ...Object.fromEntries((ex.sub || []).map((m) => [m, 0.34])), ...Object.fromEntries((ex.main || []).map((m) => [m, 1])) });
@@ -23,7 +23,7 @@ export function maps(heat) {
 export const lastText = (ex) => {
   const p = historyOf(S.workouts, ex.id)[0], type = p && typeOf(ex, p.sets); if (!p) return '';
   if (type === 'sec') return `최근 ${p.sec}초`; if (type === 'cardio') return `최근 ${num(p.sets[0].min)}분`;
-  return p.kg ? `최근 ${kg(p.kg)}kg` : `최근 ${p.reps}회`;
+  return p.kg ? `최근 ${load(getEx(ex.id), p.kg)}` : `최근 ${p.reps}회`;
 };
 // 시간이나 횟수 조절: − 30초 +
 export function stepper(label, val, lo, hi, on, by = 5, unit = '초') {

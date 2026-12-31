@@ -1,7 +1,7 @@
 import { h, icon, iconBtn, sheet, confirmSheet } from '../dom.js';
 import { S, getEx, removeWorkout, editWorkout, flush } from '../store.js';
 import { go, swap, back, refresh } from '../app.js';
-import { totals, heatOf, doneSets, bestOf, newRecord, kg, num, fmtFull } from '../calc.js';
+import { totals, heatOf, doneSets, bestOf, newRecord, kg, load, inUnit, toUnit, unitOf, num, fmtFull } from '../calc.js';
 import { weightAt } from '../health.js';
 import { hush } from '../voice.js';
 import { maps, pic, seg } from './common.js';
@@ -39,8 +39,8 @@ export function log(id, isNew) {
     isNew && h('p', { class: 'bravo' }, st ? '몸이 한결 가벼워졌을 거예요.' : recs.some(Boolean) ? `오운완! 최고 기록 ${recs.filter(Boolean).length}개를 새로 세웠습니다.` : '오운완! 수고했습니다.'),
     maps(heatOf(w.items, getEx)),
     h('div', { class: 'stats four' }, st ? [stat(nth, '번째', '이번 달'), stat(t.exercises, '', '동작'), stat(Math.max(1, t.minutes), '분', '시간'), stat(t.kcal, 'kcal', '칼로리(추정)')] : [stat(nth, '번째', '이번 달'), stat(t.kcal, 'kcal', '칼로리(추정)'), stat(t.minutes, '분', '시간'), stat(t.volume, 'kg', '볼륨'), stat(t.exercises, '', '종목'), stat(t.sets, '세트', '세트'), stat(t.reps, '회', '횟수'), stat(t.intensity, 'kg/분', '강도')]),
-    h('div', { class: 'logs' }, w.items.map((it, n) => { const ex = getEx(it.ex), b = bestOf(doneSets(it)), type = b.sec && !b.reps ? 'sec' : ex.type, sub = type === 'sec' ? `${it.sets.length}세트 · 최장 ${b.sec}초` : type === 'cardio' ? '' : b.kg ? `최고 무게: ${kg(b.kg)}kg | 1RM: ${Math.round(b.rm)}kg` : `최다 ${b.reps}회`;
-      const plate = (s) => (type === 'sec' ? [num(s.sec), '초'] : type === 'cardio' ? [num(s.min), num(s.km) ? `${num(s.km)}km` : '분'] : num(s.kg) ? [num(s.kg), `${num(s.reps)}X`] : [num(s.reps), '회']);
+    h('div', { class: 'logs' }, w.items.map((it, n) => { const ex = getEx(it.ex), b = bestOf(doneSets(it)), type = b.sec && !b.reps ? 'sec' : ex.type, sub = type === 'sec' ? `${it.sets.length}세트 · 최장 ${b.sec}초` : type === 'cardio' ? '' : b.kg ? `최고 무게: ${load(ex, b.kg)} | 1RM: ${Math.round(inUnit(ex, b.rm))}${unitOf(ex)}` : `최다 ${b.reps}회`;
+      const plate = (s) => (type === 'sec' ? [num(s.sec), '초'] : type === 'cardio' ? [num(s.min), num(s.km) ? `${num(s.km)}km` : '분'] : num(s.kg) ? [toUnit(ex, s.kg), `${num(s.reps)}X`] : [num(s.reps), '회']);
       return h('button', { class: 'lrow', onclick: () => go('ex/' + ex.id) }, h('div', { class: 'grow' }, h('div', { class: 'row' }, h('h3', {}, ex.name), recs[n] && h('span', { class: 'rec' }, recs[n])), sub && h('p', { class: 'dim small num' }, sub), h('div', { class: 'plates' }, doneSets(it).map((s) => { const [v, c] = plate(s); return h('span', {}, h('i', { class: `num ${String(v).length > 3 ? 'sm' : ''}` }, v), h('small', { class: 'num' }, c)); }))), pic(ex, 'l')); })),
     h('div', { class: 'row2 end' }, st ? null : h('button', { class: 'btn', onclick: () => begin({ items: w.items.map((i) => i.ex), source: w }) }, icon('redo', 20), '다시 하기'), isNew ? h('button', { class: 'btn primary', onclick: () => swap('home') }, '확인') : null, isNew && !st && h('button', { class: 'btn', onclick: () => swap('stretch') }, icon('stretch', 20), '스트레칭'))) };
 }

@@ -1,7 +1,7 @@
-// 스트레칭 음성 안내. 설정에서 AI 목소리를 골랐으면 미리 만든 음성 파일(js/voice)을, 아니면 폰에 든 한국어 음성을 쓴다.
+// 스트레칭과 운동의 음성 안내. 설정에서 AI 목소리를 골랐으면 미리 만든 음성 파일(js/voice)을, 아니면 폰에 든 한국어 음성을 쓴다.
 import { S } from './store.js';
 import { AI, VOICES } from './data/voices.js';
-import { audio } from './sound.js';
+import { audio, wake, doze } from './sound.js';
 import { duck } from './music.js';
 import { stretch } from './speed.js';
 const synth = typeof speechSynthesis === 'undefined' ? null : speechSynthesis;
@@ -39,8 +39,9 @@ const url = (text, p = pack()) => (p && VOICES[text] ? `./js/voice/${p.dir}/${VO
 const file = (u) => { if (!files.has(u)) files.set(u, fetch(u).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => { here.add(u); slow = 0; return b; }).catch((e) => { files.delete(u); throw e; })); return files.get(u); };
 const fetchAll = (list) => { for (const u of list) if (u) file(u).catch(() => {}); };
 // 다음에 할 말을 미리 받아 둔다. 끊겨도 폰 음성으로 이어지므로 오류는 넘긴다.
-export const voiceOn = () => S.settings.voice && !S.settings.quiet;
-export function preload(texts) { if (voiceOn()) fetchAll(texts.map((t) => url(t))); }
+// 스트레칭(voice)과 운동(voiceLift)을 따로 켠다. 음성·음악 끄기를 켜면 둘 다 나오지 않는다
+export const voiceOn = (k = 'voice') => S.settings[k] && !S.settings.quiet;
+export function preload(texts, k) { if (voiceOn(k)) fetchAll(texts.map((t) => url(t))); }
 export const preloadAll = (text) => fetchAll(AI.map((p) => url(text, p))); // 목소리를 고르는 동안 바로 들을 수 있게 모든 목소리로 받아 둔다
 async function decode(ctx, u, rate) {
   const key = `${rate} ${u}`; if (bufs.has(key)) return bufs.get(key);
@@ -53,13 +54,13 @@ const speed = () => { const r = S.settings.voiceRate || 1; return r > 1 ? 1.18 :
 export const secs = (texts) => [texts].flat().join('').length * (pack()?.pace || 0.135) / speed();
 async function clip(text, job, end) {
   const ctx = audio(), u = url(text); if (!ctx || !u) return false;
-  if (job.fail && ctx.state !== 'running') await Promise.race([ctx.resume().catch(() => {}), new Promise((ok) => setTimeout(ok, 400))]); // 들어 보기는 화면을 처음 누른 것일 수 있다
+  await wake(); doze(10); // 소리를 낼 때만 통로를 연다(sound.js)
   if (now !== job) return true; if (ctx.state !== 'running' || (!job.fail && slow >= 2 && !here.has(u))) return false;
   try {
     const wait = new Promise((_, no) => setTimeout(() => { slow += here.has(u) ? 0 : 1; no(new Error('늦음')); }, job.fail ? 8000 : 1500)), b = await Promise.race([decode(ctx, u, speed()), wait]); if (now !== job) return true;
     if (ctx.state !== 'running') return false; // 전화 등으로 소리가 끊긴 상태
     const src = ctx.createBufferSource(); src.buffer = b; src.connect(ctx.destination); const quit = () => { src.onended = null; try { src.stop(); } catch { /* 이미 끝남 */ } }, late = setTimeout(() => { quit(); end(); }, b.duration * 1000 + 1500);
-    src.onended = end; job.done = () => clearTimeout(late); job.stop = () => { clearTimeout(late); quit(); }; src.start(); return true;
+    src.onended = end; job.done = () => clearTimeout(late); job.stop = () => { clearTimeout(late); quit(); }; src.start(); doze(b.duration + 2); return true;
   } catch { return now !== job; }
 }
 
@@ -76,16 +77,17 @@ function phone(text, job, end) {
 }
 async function run() {
   if (now || !queue.length) { if (!now) duck(false); return; }
-  const { text, fail } = queue.shift(), job = { stop() {}, fail }; now = job; duck(true);
+  const { text, fail, soft } = queue.shift(), job = { stop() {}, fail }; now = job; duck(true);
   const end = () => { if (now !== job) return; job.done?.(); now = null; run(); };
-  if (url(text)) { if (await clip(text, job, end) || now !== job) return; if (fail) { hush(); return fail(); } }
+  if (url(text)) { if (await clip(text, job, end) || now !== job) return; if (fail) { hush(); return fail(); } if (soft) return end(); }
   phone(text, job, end);
 }
 export const talking = () => !!now || queue.length > 0;
 export function hush() { queue = []; const j = now; now = null; j?.stop(); duck(false); }
 // 하던 말을 멈추고 새로 말한다. after를 켜면 하던 말이 끝난 뒤에 잇는다. fail을 주면 AI 목소리를 못 받았을 때 폰 목소리로 바꾸지 않고 fail을 부른다(목소리를 고르며 들어 볼 때).
-export function say(texts, { after = false, fail } = {}) {
-  if (!voiceOn()) return;
+// on = 어느 쪽 설정을 따를지. force면 꺼 두었어도 말한다(직접 누른 듣기). soft면 AI 목소리를 못 받았을 때 폰 목소리로 바꾸지 않고 그 말을 건너뛴다.
+export function say(texts, { after = false, fail, on, force, soft } = {}) {
+  if (force ? S.settings.quiet : !voiceOn(on)) return;
   if (!after) hush();
-  queue.push(...[texts].flat().filter(Boolean).map((text) => ({ text, fail }))); run();
+  queue.push(...[texts].flat().filter(Boolean).map((text) => ({ text, fail, soft }))); run();
 }

@@ -13,9 +13,14 @@ export function silentWav(sec = 20, rate = 8000) {
   v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); text(36, 'data'); v.setUint32(40, n, true);
   return b;
 }
-export const music = { on: false, lost: null, // lost = 다른 앱이 소리를 가져갔는지. sound.js가 넣어 준다
+export const music = { on: false, lost: null, pipe: null, // sound.js가 넣어 준다. lost = 다른 앱이 소리를 가져갔는지, pipe = 소리 통로를 열어 둘지 닫을지 다시 정한다
   session: (t) => { if (t === 'playback' || !cur || away) session(t); } }; // 배경 음악(music.js)이 쓰는 자리. 잠금화면의 재생·멈춤도 함께 듣는다
-export const session = (type) => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch { /* 지원 안 함 */ } };
+// playback = 폰의 소리를 이 앱이 차지한다(잠금화면 카드, 배경 음악). transient = 다른 앱의 소리와 섞는다
+export let mode = '';
+export const session = (type) => { mode = type; try { if (navigator.audioSession) navigator.audioSession.type = type; } catch { /* 지원 안 함 */ } music.pipe?.(); };
+// 하던 운동을 이어서 연 것인지. 유튜브를 보는 동안 폰이 이 앱을 정리하면 돌아올 때 새로 열린다. 그때 잠금화면 카드와 음악을 저절로 켜면 유튜브가 끊기므로 켜지 않는다
+export const resumed = (start) => Date.now() - start > 10000;
+let first = true;
 // 아이폰은 화면을 누른 순간에만 재생을 허용하므로, 누를 때마다 멈춰 있으면 다시 켠다.
 // 이 앱이 멈추지 않았는데 멈춰 있으면 다른 앱이 소리를 가져간 것이다. 멈췄다는 알림(pause)이 늦게 올 수 있어 여기서도 본다.
 export function resumeLock() { if (video()) return; music.check?.(); if (!cur || away || !el?.paused) return; if (ours && !music.lost?.()) go(); else giveWay(); }
@@ -36,7 +41,7 @@ export function position(state, now = Date.now()) {
 
 export function showOnLock(state) {
   if (!canShowOnLock) return;
-  const was = cur; cur = state;
+  const was = cur, again = first && !!state && resumed(state.start); cur = state; first = false;
   if (!state) { if (!was) return; halt(); ms.metadata = null; ms.playbackState = 'none'; if (!music.on) session('transient'); return; }
   if (!el) {
     el = new Audio(URL.createObjectURL(new Blob([silentWav()], { type: 'audio/wav' }))); el.loop = true;
@@ -44,7 +49,7 @@ export function showOnLock(state) {
     el.addEventListener('pause', () => { if (!cur || !el.paused) return; if (video()) ours = true; if (ours) ms.playbackState = 'paused'; else giveWay(); });
     ms.setActionHandler('play', () => { away = false; if (el.paused) go(); music.play?.(); }); ms.setActionHandler('pause', () => { halt(); music.pause?.(); });
   }
-  if (!was) { away = false; if (el.paused) go(); } else resumeLock();
+  if (!was) { away = again; if (away) session('transient'); else if (el.paused) go(); } else resumeLock();
   const left = state.end ? state.end - Date.now() : 0, resting = left > 0;
   const img = state.ex && art.get(state.ex, () => { if (cur?.ex === state.ex) showOnLock(cur); });
   ms.metadata = new MediaMetadata({ title: resting && state.timer === '휴식' ? `휴식 중 · 다음 ${state.name}` : state.name, artist: state.detail, album: state.total ? `오운완 ${state.done}/${state.total} 완료` : '오운완', artwork: [img ? { src: img, sizes: '512x512', type: 'image/jpeg' } : { src: new URL('icons/icon-512.png', document.baseURI).href, sizes: '512x512', type: 'image/png' }] });

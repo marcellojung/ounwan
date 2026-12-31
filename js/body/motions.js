@@ -4,6 +4,7 @@
 // l 왼다리(r 오른다리): k 발목 위치 + n 무릎 방향, 또는 t 허벅지·s 정강이 방향. ft 발 각도, yaw 발끝 벌림
 import { DEG } from './math.js';
 import { MORE } from './motions2.js';
+import { HOME, line as plankLine } from './motions3.js';
 
 const stand = (w = 0.11, z = 0, yaw = 9) => ({ k: [w, 0.085, z], n: [0.12, 0, 1], yaw });
 const seatLeg = (x = 0.15, z = 0.4) => ({ k: [x, 0.085, z], n: [0.05, 1, 0.5], yaw: 8 });
@@ -26,7 +27,6 @@ const SEAT = (z = 0, y = 0.5, back = true, tilt = 0) => [
   ...(back ? [['box', { c: [0, y + 0.47 - 0.0, z - 0.165 - tilt * 0.004], s: [0.34, 0.68, 0.07], col: 'pad', rx: -tilt }], ['rod', { a: [0, y + 0.5, z - 0.22 - tilt * 0.004], b: [0, 0.03, z - 0.34], r: 0.03, col: 'frame' }]] : []),
 ];
 const prone = { p: [0, 0.6, 0.0], pr: [90, 0, 0], nk: [-25, 0, 0], a: { h: [0.24, 0.4, 0.5], e: [1, -0.3, -0.3] } };
-const plankLine = (shoulderY, ankleY, z0) => { const s = (shoulderY - ankleY) / 1.354, c = Math.sqrt(1 - s * s); return { p: [0, ankleY + 0.869 * s, z0 + 0.869 * c], pr: [90 - Math.asin(s) / DEG, 0, 0] }; };
 const supine = { p: [0, 0.105, 0], pr: [-90, 0, 0] };
 // 데드버그: 내린 다리(low)의 반대쪽 팔을 머리 위로 넘긴다.
 const bug = (low) => { const arm = (s, d) => (d ? { u: [0.1 * s, 0.25, -1], f: [0.05 * s, 0.12, -1] } : { u: [0.04 * s, 1, 0.04], f: [0.02 * s, 1, 0.02] }), leg = (s, d) => (d ? { t: [0.03 * s, 0.2, 1], s: [0, 0.06, 1], fa: 6 } : { t: [0.05 * s, 1, 0.06], s: [0, -0.04, 1], fa: 0 });
@@ -253,5 +253,5 @@ export const MOTIONS = {
 };
 
 // 몸 상태 지도용 기본 선 자세
-Object.assign(MOTIONS, MORE);
+Object.assign(MOTIONS, MORE, HOME, { floorBridge: MOTIONS.cBridge });
 export const POSE_MAP = { p: [0, 0.955, 0], a: { u: [0.34, -1, 0], f: [0.24, -1, 0.12] }, l: { k: [0.15, 0.085, 0], n: [0.1, 0, 1], yaw: 14 } };

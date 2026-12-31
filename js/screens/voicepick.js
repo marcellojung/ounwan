@@ -7,7 +7,7 @@ import { seg } from './common.js';
 import { muted } from './musicpick.js';
 
 export const RATES = [[0.85, '느리게'], [1, '보통'], [1.1, '빠르게']];
-export const listen = (texts) => say(texts, { fail: () => toast('AI 목소리를 받지 못했습니다. 인터넷 연결을 확인해 주세요.') });
+export const listen = (texts) => say(texts, { force: true, fail: () => toast('AI 목소리를 받지 못했습니다. 인터넷 연결을 확인해 주세요.') });
 export const setVoice = (k, v) => { S.settings[k] = v; save(); listen(SAY.breath); };
 // draw = 고를 때마다 부른다. live = 따라 하는 중: 꺼져 있던 음성도 고르면 켜지고, 말하는 속도도 함께 바꾼다
 // top = 맨 위에 둘 칸을 만드는 함수. 음성·음악을 끄거나 켜면 부를 함수를 넘긴다

@@ -9,9 +9,9 @@ import { version, checkNow } from '../update.js';
 import { canNotify } from '../call.js';
 import { hush, voiceChoices, voiceNow, onVoices } from '../voice.js';
 import { listen, setVoice, pickSheet, RATES } from './voicepick.js';
-import { SAY } from '../coach.js';
+import { SAY, LIFT } from '../coach.js';
 import { canPlay } from '../music.js';
-import { kinds, loud, quietRows, muted } from './musicpick.js';
+import { kinds, loud, quietRows, coachRow, muted } from './musicpick.js';
 import { TRACKS } from '../data/music.js';
 import { swapSheet } from './swap.js';
 
@@ -23,7 +23,7 @@ const number = (k, label, unit, lo, hi, whole) => h('label', { class: 'unit' }, 
 function voiceRows(draw) {
   const v = voiceNow(), many = voiceChoices().length > 1, three = (k, label, opts) => { const s = seg(opts, S.settings[k], (x) => { setVoice(k, x); draw(); }); s.setAttribute('aria-label', label); return row(label, '', s); };
   const about = v && (v.ai ? `${v.name} · AI 목소리. 처음 듣는 문장은 인터넷이 필요합니다.` : many ? v.name : `${v.name} · 이 기기에서 쓸 수 있는 한국어 목소리는 이것 하나입니다.`);
-  return S.settings.voice && [v && row('목소리', about, many && h('button', { class: 'btn', onclick: () => pickSheet(draw) }, '바꾸기')),
+  return (S.settings.voice || S.settings.voiceLift) && [v && row('목소리', about, many && h('button', { class: 'btn', onclick: () => pickSheet(draw) }, '바꾸기')),
     // 값은 사파리의 유나로 재어 정했다: 0.85는 0.8배, 1.1은 1.3배 빠르기이고, 높낮이는 0.8이면 거의 같게 들린다. AI 목소리의 높낮이는 바꿀 수 없다
     three('voiceRate', '말하는 속도', RATES), !v?.ai && three('voicePitch', '목소리 높낮이', [[0.6, '낮게'], [1, '보통'], [1.25, '높게']])];
 }
@@ -49,9 +49,9 @@ export function settings() {
   if (isNative) native('status').then((s) => { if (!s || (s.live && s.alerts)) return; lock.hidden = false; lock.append(h('b', {}, s.live ? '휴식 종료 알림이 꺼져 있습니다' : '잠금화면 표시가 꺼져 있습니다'), h('p', { class: 'dim' }, s.live ? '화면이 잠긴 동안 휴식이 끝나도 알려 줄 수 없습니다. 아이폰 설정에서 알림을 켜 주세요.' : '아이폰 설정에서 실시간 현황을 켜면 운동 중인 세트와 휴식 시간이 잠금화면에 보입니다.'), h('button', { class: 'text-btn hot', onclick: () => native('settings') }, '아이폰 설정 열기')); });
   return { full: true, onleave: () => { onVoices(null); hush(); }, el: h('main', { class: 'screen settings' }, head('설정'),
     lock, !installed && !isNative && h('section', { class: 'note' }, h('b', {}, '홈 화면에 추가하기'), h('p', { class: 'dim' }, '사파리 아래쪽 공유 버튼 → "홈 화면에 추가"를 누르면 앱처럼 쓸 수 있습니다. 홈 화면 앱과 사파리는 기록을 따로 저장하니, 추가한 뒤에는 홈 화면 앱에서만 기록하세요.')),
-    h('section', {}, h('h2', {}, '소리'), quietRows(refresh)),
-    h('section', {}, h('h2', {}, '운동'), row('몸무게', '칼로리를 어림할 때 씁니다.', number('bodyKg', '몸무게', 'kg', 30, 250)), row('기본 휴식 시간', '세트를 완료하면 자동으로 시작됩니다.', number('rest', '기본 휴식 시간', '초', 10, 600)), row('다음 무게 추천', '지난번 세트를 모두 채웠으면 조금 올려 보라고 권합니다.', toggle('suggest', '다음 무게 추천')), !isNative && canShowOnLock && muted(row('잠금화면에 표시', '운동 중인 세트와 남은 휴식 시간을 잠금화면에 띄우고, 잠겨 있어도 종료음을 울립니다. 운동을 시작할 때 다른 앱의 음악이 멈춥니다. 음악을 다시 틀면 그대로 두고, 대신 이 표시를 쉽니다.', toggle('lock', '잠금화면에 표시', () => syncWorkout(S, getEx)))), row('운동 중 화면 켜 두기', isNative ? '꺼도 휴식 시간은 잠금화면에 계속 보입니다.' : '잠금화면 표시를 끈 상태로 화면이 잠기면 종료음이 울리지 않습니다.', toggle('awake', '운동 중 화면 켜 두기'))),
-    h('section', {}, h('h2', {}, '스트레칭'), row('인터벌', '동작과 동작 사이에 쉬면서 자세를 바꾸는 시간입니다.', number('gap', '인터벌', '초', 3, 60, true)), muted(row('음성 안내', '자세, 주의할 점, 호흡, 남은 시간을 읽어 줍니다.', toggle('voice', '음성 안내', () => { drawVoice(); if (S.settings.voice) listen([SAY.first, SAY.breath]); else hush(); }))), muted(voice)),
+    h('section', {}, h('h2', {}, '소리'), quietRows(refresh), muted(voice)),
+    h('section', {}, h('h2', {}, '운동'), row('몸무게', '칼로리를 어림할 때 씁니다.', number('bodyKg', '몸무게', 'kg', 30, 250)), row('기본 휴식 시간', '세트를 완료하면 자동으로 시작됩니다.', number('rest', '기본 휴식 시간', '초', 10, 600)), row('다음 무게 추천', '지난번 세트를 모두 채웠으면 조금 올려 보라고 권합니다.', toggle('suggest', '다음 무게 추천')), muted(coachRow(() => { drawVoice(); if (S.settings.voiceLift && !S.active) listen([LIFT.set]); })), !isNative && canShowOnLock && muted(row('잠금화면에 표시', '운동 중인 세트와 남은 휴식 시간을 잠금화면에 띄우고, 잠겨 있어도 종료음을 울립니다. 운동을 시작할 때 다른 앱의 음악이 멈춥니다. 음악을 다시 틀면 그대로 두고, 대신 이 표시를 쉽니다.', toggle('lock', '잠금화면에 표시', () => syncWorkout(S, getEx)))), row('운동 중 화면 켜 두기', isNative ? '꺼도 휴식 시간은 잠금화면에 계속 보입니다.' : '잠금화면 표시를 끈 상태로 화면이 잠기면 종료음이 울리지 않습니다.', toggle('awake', '운동 중 화면 켜 두기'))),
+    h('section', {}, h('h2', {}, '스트레칭'), row('인터벌', '동작과 동작 사이에 쉬면서 자세를 바꾸는 시간입니다.', number('gap', '인터벌', '초', 3, 60, true)), muted(row('음성 안내', '자세, 주의할 점, 호흡, 남은 시간을 읽어 줍니다.', toggle('voice', '음성 안내', () => { drawVoice(); if (S.settings.voice) listen([SAY.first, SAY.breath]); else hush(); })))),
     canPlay && muted(h('section', { class: 'msec' }, h('h2', {}, '배경 음악'), h('p', { class: 'dim' }, '트레이너 음성과 따로 켜고 끕니다. 고르면 잠깐 들려주고, 음성이 나올 때는 저절로 작아집니다. 처음 듣는 곡은 인터넷이 필요합니다. 켜 두면 다른 음악 앱의 소리는 멈춥니다.'), songs)),
     !isNative && h('section', {}, h('h2', {}, '다시 부르기'), h('p', { class: 'dim' }, `세트를 하나 이상 끝낸 뒤 휴식이 끝나고 이 시간 동안 아무 조작이 없으면 소리와 안내로 부릅니다. 세 번까지 부릅니다.${canShowOnLock ? ' 화면이 잠긴 동안에는 "잠금화면에 표시"가 켜져 있어야 부를 수 있습니다.' : ''}`), wait, notify),
     h('section', {}, h('h2', {}, '백업'), h('p', { class: 'dim' }, `기록은 이 폰에만 있습니다. 폰을 바꾸거나 앱을 지우기 전에 꼭 내보내세요. ${S.settings.lastBackup ? `마지막 백업: ${fmtFull(S.settings.lastBackup)}` : '아직 백업한 적이 없습니다.'}`), h('div', { class: 'row2' }, h('button', { class: 'btn', onclick: () => file.click() }, '불러오기'), h('button', { class: 'btn primary', onclick: exportBackup }, '내보내기')), file),

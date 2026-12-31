@@ -2,6 +2,14 @@
 export const DAY = 86400000;
 export const num = (v) => { const n = typeof v === 'string' ? parseFloat(v.replace(',', '.')) : v; return Number.isFinite(n) ? n : 0; };
 
+// 무게는 언제나 kg으로 저장하고, 운동마다 고른 단위(ex.unit)로 적고 보여 준다. 볼륨과 통계는 모두 kg으로 센다.
+const LB = 0.45359237, plain = (v) => { const r = Math.round(v * 1000) / 1000; return Math.abs(v - r) < 1e-9 ? r : null; }; // 사람이 적은 숫자면 그 숫자, 환산해서 소수가 길어진 것이면 null
+export const unitOf = (ex) => (ex.unit === 'lb' ? 'lb' : 'kg');
+export const inUnit = (ex, v) => (ex.unit === 'lb' ? num(v) / LB : num(v));
+export const toKg = (ex, v) => (ex.unit === 'lb' ? num(v) * LB : num(v));
+export const toUnit = (ex, v) => { const n = inUnit(ex, v); return plain(n) ?? Math.round(n * 10) / 10; };
+export const load = (ex, v) => `${kg(toUnit(ex, v))}${unitOf(ex)}`;
+
 // 예상 1RM (Epley 공식)
 export const e1rm = (kg, reps) => (!kg || !reps ? 0 : reps === 1 ? kg : kg * (1 + reps / 30));
 
@@ -20,10 +28,10 @@ export const AIM = { kg: ['reps', '횟수', '회', 10, 1, 100, 1], body: ['reps'
 export const aimText = (ex, g) => (!g ? '' : ex.type === 'cardio' ? `${g.v}분` : `${g.n}세트 × ${g.v}${AIM[ex.type][2]}`);
 
 // 같은 부위의 다른 운동. near = 주동근이 겹치는 운동을 쓰는 근육이 비슷한 차례로, rest = 같은 부위의 나머지. not = 빼고 볼 운동.
-// 기구가 없어서 바꾸는 것이므로 같은 기구를 쓰는 운동은 조금 뒤로 보낸다.
+// 기구가 없어서 바꾸는 것이므로 같은 기구를 쓰는 운동은 조금 뒤로 보낸다. 기구 없이 집에서 하는 운동(home)은 그대로 둔다.
 export function similar(ex, all, not = []) {
   const load = (e) => ({ ...Object.fromEntries((e.sub || []).map((m, i) => [m, i ? 0.3 : 0.45])), ...Object.fromEntries((e.main || []).map((m) => [m, 1])) }), size = (o) => Math.hypot(...Object.values(o)) || 1;
-  const mine = load(ex), like = (e) => { const o = load(e); return Object.entries(o).reduce((s, [m, v]) => s + v * (mine[m] || 0), 0) / size(o) / size(mine) - (e.equip === ex.equip ? 0.1 : 0) - (e.type === ex.type ? 0 : 0.05); };
+  const mine = load(ex), like = (e) => { const o = load(e); return Object.entries(o).reduce((s, [m, v]) => s + v * (mine[m] || 0), 0) / size(o) / size(mine) - (e.equip === ex.equip && !e.home ? 0.1 : 0) - (e.type === ex.type ? 0 : 0.05); };
   const kind = (e) => (e.group === '스트레칭' ? 1 : e.type === 'cardio' ? 2 : 0), pool = all.filter((e) => e.id !== ex.id && !not.includes(e.id) && kind(e) === kind(ex));
   const near = pool.filter((e) => e.main?.some((m) => ex.main.includes(m))).map((e) => [like(e), e]).sort((a, b) => b[0] - a[0]).map(([, e]) => e);
   return { near, rest: kind(ex) === 1 ? [] : pool.filter((e) => e.group === ex.group && !near.includes(e)) };
@@ -61,15 +69,16 @@ export function historyOf(workouts, exId, before = Infinity) {
 
 // 다음 무게 추천. 지난번에 가장 무거운 무게로 한 세트들이 첫 세트의 횟수를 끝까지 지켰으면 올리고, 줄었으면 유지한다.
 // 올릴 폭이 무게의 1/8을 넘으면(가벼운 덤벨 등) 15회까지는 무게 대신 횟수를 늘린다. 1/3을 넘으면 15회를 채워도 몇 번 못 드는 무게라 권하지 않는다. 3주 넘게 쉬었으면 올리지 않는다.
-export const stepOf = (ex) => (ex.equip === '덤벨' ? 2 : ex.group === '하체' || ex.id === 'deadlift' ? 5 : 2.5);
+// lb 기구는 5lb나 10lb씩 는다. 환산한 무게(88.2lb 등)는 기구에 있을 만한 숫자로 맞춘다.
+export const stepOf = (ex) => (ex.unit === 'lb' ? (ex.equip !== '덤벨' && (ex.group === '하체' || ex.id === 'deadlift') ? 10 : 5) : ex.equip === '덤벨' ? 2 : ex.group === '하체' || ex.id === 'deadlift' ? 5 : 2.5);
 export function nextLoad(ex, last, now = Date.now()) {
   if (ex.type !== 'kg' || !last) return null;
-  const from = Math.max(...last.sets.map((s) => num(s.kg))), top = last.sets.filter((s) => num(s.kg) === from), reps = num(top[0]?.reps), step = stepOf(ex);
+  const from = Math.max(...last.sets.map((s) => num(s.kg))), top = last.sets.filter((s) => num(s.kg) === from), reps = num(top[0]?.reps), step = stepOf(ex), w = inUnit(ex, from);
   if (!from || top.length < 2 || reps < 3) return null; // 한 번만 든 최고 무게로는 판단하지 않는다
   if (now - last.start > 21 * DAY) return { kind: 'back', from, reps };
   if (top.some((s) => num(s.reps) < reps)) return { kind: 'keep', from, reps };
-  if (step > from / 8 && reps < 15) return { kind: 'reps', from, reps, to: Math.min(15, reps + 2) };
-  return step > from / 3 ? null : { kind: 'up', from, reps, to: Math.round((from + step) * 100) / 100 };
+  if (step > w / 8 && reps < 15) return { kind: 'reps', from, reps, to: Math.min(15, reps + 2) };
+  return step > w / 3 ? null : { kind: 'up', from, reps, to: toKg(ex, plain(w) === null ? Math.round((w + step) / step) * step : Math.round((w + step) * 100) / 100) };
 }
 
 // 백업을 권할 때: 마지막 백업 뒤로 운동을 다섯 번 넘게 했고 2주가 지났을 때. '나중에'를 누르면 2주 동안 다시 묻지 않는다.
@@ -99,11 +108,11 @@ export function changes(base, mine) {
 // 이 운동에서 새로 세운 기록. 이전 기록이 없으면 신기록으로 치지 않는다.
 export function newRecord(workouts, w, item, ex) {
   const past = historyOf(workouts, item.ex, w.start); if (!past.length) return null;
-  const now = bestOf(doneSets(item)), mx = (k) => Math.max(...past.map((p) => p[k]));
+  const now = bestOf(doneSets(item)), mx = (k) => Math.max(...past.map((p) => p[k])), slack = ex.unit === 'lb' ? 0.03 : 0; // 환산해 보여 준 88.2lb를 그대로 다시 적은 것은 신기록이 아니다
   if (ex.type === 'sec') return now.sec > mx('sec') ? '최장 시간' : null;
   if (ex.type === 'cardio') return now.km > mx('km') ? '최장 거리' : null;
-  if (now.kg > mx('kg')) return '최고 무게';
-  if (now.rm > mx('rm') + 0.01) return '최고 1RM';
+  if (now.kg > mx('kg') + slack) return '최고 무게';
+  if (now.rm > mx('rm') + 0.01 + slack * 1.5) return '최고 1RM';
   if (ex.type === 'body' && !now.kg && now.reps > mx('reps')) return '최다 횟수';
   return null;
 }
@@ -137,7 +146,7 @@ export const kg = (n) => { const r = Math.round(n * 10) / 10; return Number.isIn
 export function setLabel(ex, s) {
   if (ex.type === 'sec' || (num(s.sec) && !num(s.reps))) return `${num(s.sec)}초`; // 횟수로 적던 스트레칭도 따라 하면 초로 남는다
   if (ex.type === 'cardio') return `${num(s.min)}분${num(s.km) ? ` ${num(s.km)}km` : ''}`;
-  return num(s.kg) ? `${kg(num(s.kg))}×${num(s.reps)}` : `${num(s.reps)}회`;
+  return num(s.kg) ? `${kg(toUnit(ex, s.kg))}×${num(s.reps)}` : `${num(s.reps)}회`;
 }
 
 // 다음에 할 세트가 있는 종목. 지금 보고 있는 종목부터 찾는다.
