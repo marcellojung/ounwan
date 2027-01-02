@@ -3,7 +3,7 @@ import { S, save, flush, getEx, uid, backupText, parseBackup, restore, wipe, new
 import { go, back, refresh } from '../app.js';
 import { fmtFull, num, blank, AIM, aimText } from '../calc.js';
 import { head, pic, seg, stepper } from './common.js';
-import { isNative, native, syncWorkout } from '../native.js';
+import { isNative, native } from '../native.js';
 import { canShowOnLock } from '../nowplaying.js';
 import { version, checkNow } from '../update.js';
 import { canNotify } from '../call.js';
@@ -11,7 +11,7 @@ import { hush, voiceChoices, voiceNow, onVoices } from '../voice.js';
 import { listen, setVoice, pickSheet, RATES } from './voicepick.js';
 import { SAY, LIFT } from '../coach.js';
 import { canPlay } from '../music.js';
-import { kinds, loud, quietRows, coachRow, muted } from './musicpick.js';
+import { kinds, loud, quietRows, coachRow, lockRow, muted } from './musicpick.js';
 import { TRACKS } from '../data/music.js';
 import { swapSheet } from './swap.js';
 
@@ -50,7 +50,7 @@ export function settings() {
   return { full: true, onleave: () => { onVoices(null); hush(); }, el: h('main', { class: 'screen settings' }, head('설정'),
     lock, !installed && !isNative && h('section', { class: 'note' }, h('b', {}, '홈 화면에 추가하기'), h('p', { class: 'dim' }, '사파리 아래쪽 공유 버튼 → "홈 화면에 추가"를 누르면 앱처럼 쓸 수 있습니다. 홈 화면 앱과 사파리는 기록을 따로 저장하니, 추가한 뒤에는 홈 화면 앱에서만 기록하세요.')),
     h('section', {}, h('h2', {}, '소리'), quietRows(refresh), muted(voice)),
-    h('section', {}, h('h2', {}, '운동'), row('몸무게', '칼로리를 어림할 때 씁니다.', number('bodyKg', '몸무게', 'kg', 30, 250)), row('기본 휴식 시간', '세트를 완료하면 자동으로 시작됩니다.', number('rest', '기본 휴식 시간', '초', 10, 600)), row('다음 무게 추천', '지난번 세트를 모두 채웠으면 조금 올려 보라고 권합니다.', toggle('suggest', '다음 무게 추천')), muted(coachRow(() => { drawVoice(); if (S.settings.voiceLift && !S.active) listen([LIFT.set]); })), !isNative && canShowOnLock && muted(row('잠금화면에 표시', '운동 중인 세트와 남은 휴식 시간을 잠금화면에 띄우고, 잠겨 있어도 종료음을 울립니다. 운동을 시작할 때 다른 앱의 음악이 멈춥니다. 음악을 다시 틀면 그대로 두고, 대신 이 표시를 쉽니다.', toggle('lock', '잠금화면에 표시', () => syncWorkout(S, getEx)))), row('운동 중 화면 켜 두기', isNative ? '꺼도 휴식 시간은 잠금화면에 계속 보입니다.' : '잠금화면 표시를 끈 상태로 화면이 잠기면 종료음이 울리지 않습니다.', toggle('awake', '운동 중 화면 켜 두기'))),
+    h('section', {}, h('h2', {}, '운동'), row('몸무게', '칼로리를 어림할 때 씁니다.', number('bodyKg', '몸무게', 'kg', 30, 250)), row('기본 휴식 시간', '세트를 완료하면 자동으로 시작됩니다.', number('rest', '기본 휴식 시간', '초', 10, 600)), row('다음 무게 추천', '지난번 세트를 모두 채웠으면 조금 올려 보라고 권합니다.', toggle('suggest', '다음 무게 추천')), muted(coachRow(() => { drawVoice(); if (S.settings.voiceLift && !S.active) listen([LIFT.set]); })), muted(lockRow()), row('운동 중 화면 켜 두기', isNative ? '꺼도 휴식 시간은 잠금화면에 계속 보입니다.' : '잠금화면 표시를 끈 상태로 화면이 잠기면 종료음이 울리지 않습니다.', toggle('awake', '운동 중 화면 켜 두기'))),
     h('section', {}, h('h2', {}, '스트레칭'), row('인터벌', '동작과 동작 사이에 쉬면서 자세를 바꾸는 시간입니다.', number('gap', '인터벌', '초', 3, 60, true)), muted(row('음성 안내', '자세, 주의할 점, 호흡, 남은 시간을 읽어 줍니다.', toggle('voice', '음성 안내', () => { drawVoice(); if (S.settings.voice) listen([SAY.first, SAY.breath]); else hush(); })))),
     canPlay && muted(h('section', { class: 'msec' }, h('h2', {}, '배경 음악'), h('p', { class: 'dim' }, '트레이너 음성과 따로 켜고 끕니다. 고르면 잠깐 들려주고, 음성이 나올 때는 저절로 작아집니다. 처음 듣는 곡은 인터넷이 필요합니다. 켜 두면 다른 음악 앱의 소리는 멈춥니다.'), songs)),
     !isNative && h('section', {}, h('h2', {}, '다시 부르기'), h('p', { class: 'dim' }, `세트를 하나 이상 끝낸 뒤 휴식이 끝나고 이 시간 동안 아무 조작이 없으면 소리와 안내로 부릅니다. 세 번까지 부릅니다.${canShowOnLock ? ' 화면이 잠긴 동안에는 "잠금화면에 표시"가 켜져 있어야 부를 수 있습니다.' : ''}`), wait, notify),

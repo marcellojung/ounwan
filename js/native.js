@@ -19,8 +19,8 @@ export function workoutLive(a, getEx) {
 }
 
 let last = '', stretching = false, now = null;
-// 음성·음악 끄기를 켰으면 웹 앱의 잠금화면 카드도 끈다. 카드를 띄우려면 소리 없는 음원이라도 재생해야 한다
-function send(state, S) { const { lock, sound, quiet } = S.settings, s = JSON.stringify([state, lock, quiet, sound]); now = state; if (s === last) return; last = s; if (port) native('live', { state, sound }); else showOnLock(lock && !quiet ? state : null); }
+// 웹 앱의 잠금화면 카드는 소리 없는 음원을 재생해야 떠서, 켜는 순간 다른 앱의 소리가 끊긴다. 그래서 사용자가 켠 때(lockCard)만 띄운다. 처음부터 켜 두던 옛 값(lock)은 쓰지 않는다
+function send(state, S) { const { lockCard, sound, quiet } = S.settings, s = JSON.stringify([state, lockCard, quiet, sound]); now = state; if (s === last) return; last = s; if (port) native('live', { state, sound }); else showOnLock(lockCard && !quiet ? state : null); }
 export const resync = (S) => send(now, S);
 export const syncWorkout = (S, getEx) => { if (!stretching) send(workoutLive(S.active, getEx), S); };
 // 스트레칭 따라 하기 중에는 그 내용을 대신 보여 준다. state가 null이면 끝.

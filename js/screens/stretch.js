@@ -167,6 +167,6 @@ export function play(id) {
   const load = () => preload(list.flatMap((s, k) => [...intro(s.e, { side: s.side, first: !k, last: false, gap: gap() }), ...cues(s.e, { side: s.side, sec: r.sec, hold: holds(s.e), gap: gap() }).map((c) => c.say)]).concat(SAY.last, SAY.done));
   load(); drawTalk(); tickers.add(tick); show(); tick();
   // 잠긴 뒤 다음 동작으로 넘어가도 그림이 있도록 미리 만들어 둔다.
-  if (!isNative && S.settings.lock) r.items.forEach((x, k) => setTimeout(() => artFor(x), 400 * (k + 1)));
+  if (!isNative && S.settings.lockCard) r.items.forEach((x, k) => setTimeout(() => artFor(x), 400 * (k + 1)));
   return { full: true, onleave: () => { leave(); tickers.delete(tick); hush(); syncStretch(null, S, getEx); const v = viewer(); v.canvas.style.transform = ''; v.playing = true; v.stop(); }, el: h('main', { class: 'screen play' }, h('header', { class: 'wtop' }, iconBtn('x', '끝내기', quit), h('div', { class: 'wtime' }, r.name), talk), dash, box, info, h('div', { class: 'pctl' }, iconBtn('left', '이전 동작', () => step(-1)), playBtn, iconBtn('skip', '다음 동작', () => step(1)))) };
 }
